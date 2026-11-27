@@ -207,6 +207,22 @@
       "authSessionsMigrated": false
     },
     {
+      "flow": "tenant commerce settings and staff status administration",
+      "mode": "SAFE_RPC",
+      "relations": [
+        "kioscos",
+        "usuarios",
+        "operaciones_escritura",
+        "auditoria_operaciones"
+      ],
+      "browserDml": false,
+      "entrypoints": [
+        "actualizar_configuracion_kiosco_dueno",
+        "cambiar_estado_empleado_comercio"
+      ],
+      "strictGuard": "Owner-only idempotent SECURITY DEFINER RPCs; direct browser UPDATE/DELETE on kioscos and usuarios remain blocked in strict scope"
+    },
+    {
       "flow": "support ticket submission",
       "mode": "SAFE_RPC",
       "relations": [

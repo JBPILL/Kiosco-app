@@ -11,6 +11,7 @@ import { formatPrecio } from '../lib/utils'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { supabase } from '../lib/supabase'
 import { ReportesSuperAdminTab } from '../components/admin/ReportesSuperAdminTab'
+import { AuditoriaSuperAdminTab } from '../components/admin/AuditoriaSuperAdminTab'
 import toast from 'react-hot-toast'
 
 export function SuperAdminPage() {
@@ -22,6 +23,7 @@ function SuperAdminComercialPage() {
   const {
     kioscos,
     planes,
+    auditoria,
     cargando,
     cargandoAccion,
     cargarDatosAdmin,
@@ -106,8 +108,8 @@ function SuperAdminComercialPage() {
   const [historialPagos, setHistorialPagos] = useState<PagoSuscripcion[]>([])
   const [cargandoHistorial, setCargandoHistorial] = useState(false)
 
-  // Navegación principal de pestañas (Kioscos vs Bandeja de Soporte vs Rendimientos)
-  const [pestanaActiva, setPestanaActiva] = useState<'KIOSCOS' | 'SOPORTE' | 'REPORTES'>('KIOSCOS')
+  // Navegación principal de pestañas (Kioscos vs Bandeja de Soporte vs Rendimientos vs Auditoría)
+  const [pestanaActiva, setPestanaActiva] = useState<'KIOSCOS' | 'SOPORTE' | 'REPORTES' | 'AUDITORIA'>('KIOSCOS')
 
   // Store de Soporte Centralizado
   const {
@@ -717,7 +719,7 @@ function SuperAdminComercialPage() {
       </div>
 
       {/* Selector de Pestañas Principales (Kioscos vs Bandeja de Soporte) */}
-      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-gray-700 pb-2">
+      <div className="flex items-center flex-wrap gap-2 border-b border-gray-200 dark:border-gray-700 pb-2">
         <button
           onClick={() => setPestanaActiva('KIOSCOS')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${
@@ -781,6 +783,26 @@ function SuperAdminComercialPage() {
             }`}
           >
             SaaS
+          </span>
+        </button>
+
+        <button
+          onClick={() => setPestanaActiva('AUDITORIA')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all relative ${
+            pestanaActiva === 'AUDITORIA'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+          }`}
+        >
+          <span>Auditoría Comercial</span>
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full font-bold ${
+              pestanaActiva === 'AUDITORIA'
+                ? 'bg-white/20 text-white'
+                : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+            }`}
+          >
+            {auditoria.length}
           </span>
         </button>
       </div>
@@ -1482,6 +1504,8 @@ function SuperAdminComercialPage() {
       )}
 
       {pestanaActiva === 'REPORTES' && <ReportesSuperAdminTab />}
+
+      {pestanaActiva === 'AUDITORIA' && <AuditoriaSuperAdminTab />}
 
       {/* MODAL NUEVO KIOSCO CLIENTE */}
       <Modal

@@ -19,8 +19,19 @@ export interface PagoSuscripcionDetallado extends PagoSuscripcion {
   kiosco_id?: string; nombre_kiosco?: string; rubro?: RubroComercio
   nombre_dueno?: string; email_dueno?: string; nombre_plan?: string
 }
+export interface AuditoriaComercialAdmin {
+  id: string
+  operacion_id: string
+  actor_usuario_id: string
+  kiosco_id: string | null
+  tipo: string
+  estado_anterior?: Record<string, unknown> | null
+  estado_nuevo?: Record<string, unknown> | null
+  datos?: Record<string, unknown> | null
+  creado_en: string
+}
 interface AdminState {
-  kioscos: KioscoAdminView[]; planes: Plan[]; todosLosPagos: PagoSuscripcionDetallado[]
+  kioscos: KioscoAdminView[]; planes: Plan[]; todosLosPagos: PagoSuscripcionDetallado[]; auditoria: AuditoriaComercialAdmin[]
   cargando: boolean; cargandoAccion: boolean; cargandoReportes: boolean; error: string | null
   cargarDatosAdmin: () => Promise<void>; cargarReportesAdmin: () => Promise<void>
   renovarSuscripcion: (kioscoId: string, meses: number, monto: number, medioPago: string, notas?: string) => Promise<boolean>
@@ -52,15 +63,20 @@ export const useAdminStore = create<AdminState>((set, get) => {
     p_activo: p.activo, p_descripcion: p.descripcion,
   }, 'Plan confirmado')
   return {
-    kioscos: [], planes: [], todosLosPagos: [], cargando: false, cargandoAccion: false, cargandoReportes: false, error: null,
+    kioscos: [], planes: [], todosLosPagos: [], auditoria: [], cargando: false, cargandoAccion: false, cargandoReportes: false, error: null,
     cargarDatosAdmin: async () => {
       set({ cargando: true, error: null })
       try {
         exigirAdminComercial()
         const { data, error } = await supabase.rpc('leer_administracion_comercial')
         if (error || !data || !Array.isArray(data.kioscos) || !Array.isArray(data.planes) || !Array.isArray(data.pagos)) throw new Error('No se pudo cargar administración comercial.')
-        set({ kioscos: data.kioscos, planes: data.planes, todosLosPagos: data.pagos })
-      } catch (error) { set({ kioscos: [], planes: [], todosLosPagos: [], error: mensaje(error) }) }
+        set({
+          kioscos: data.kioscos,
+          planes: data.planes,
+          todosLosPagos: data.pagos,
+          auditoria: Array.isArray(data.auditoria) ? data.auditoria : [],
+        })
+      } catch (error) { set({ kioscos: [], planes: [], todosLosPagos: [], auditoria: [], error: mensaje(error) }) }
       finally { set({ cargando: false }) }
     },
     cargarReportesAdmin: async () => {

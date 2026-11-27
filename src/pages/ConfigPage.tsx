@@ -45,6 +45,7 @@ import { configurarImpresoraSerial, probarImpresoraSerial, isWebSerialSupported,
 import { capacidadesPorDefecto } from '../hooks/useTenantConfig'
 import type { CapacidadesOperativas } from '../types/database'
 import { kioskoPilotStrictScopeActivo } from '../lib/kioskPilotScope'
+import { actualizarConfiguracionKioscoStrict, cambiarEstadoEmpleadoStrict } from '../lib/tenantConfigClient'
 import toast from 'react-hot-toast'
 
 export function ConfigPage() {
@@ -142,6 +143,7 @@ export function ConfigPage() {
   // Modal eliminar usuario
   const [usuarioAEliminar, setUsuarioAEliminar] = useState<Usuario | null>(null)
   const [eliminandoUsuario, setEliminandoUsuario] = useState(false)
+  const [reactivandoUsuarioId, setReactivandoUsuarioId] = useState<string | null>(null)
 
   // Modal asignar contraseña a usuario existente
   const [usuarioParaClave, setUsuarioParaClave] = useState<Usuario | null>(null)
@@ -220,21 +222,31 @@ export function ConfigPage() {
 
     setGuardandoKiosco(true)
     try {
-      const { data: comercioActualizado, error } = await supabase
-        .from('kioscos')
-        .update({
+      if (modoEstricto) {
+        await actualizarConfiguracionKioscoStrict(usuario.kiosco_id, {
           nombre: nombreKiosco.trim(),
           direccion: direccion.trim() || null,
           telefono: telefono.trim() || null,
           capacidades_operativas: capacidadesOperativas,
           equipos_comercio: normalizarEquiposComercio(equiposComercio),
         })
-        .eq('id', usuario.kiosco_id)
-        .select('id')
-        .maybeSingle()
+      } else {
+        const { data: comercioActualizado, error } = await supabase
+          .from('kioscos')
+          .update({
+            nombre: nombreKiosco.trim(),
+            direccion: direccion.trim() || null,
+            telefono: telefono.trim() || null,
+            capacidades_operativas: capacidadesOperativas,
+            equipos_comercio: normalizarEquiposComercio(equiposComercio),
+          })
+          .eq('id', usuario.kiosco_id)
+          .select('id')
+          .maybeSingle()
 
-      if (error) throw error
-      if (!comercioActualizado) throw new Error('No se pudo actualizar el comercio. Revisá los permisos de tu usuario.')
+        if (error) throw error
+        if (!comercioActualizado) throw new Error('No se pudo actualizar el comercio. Revisá los permisos de tu usuario.')
+      }
 
       toast.success('Datos del kiosco actualizados correctamente')
       // BUG-24: Refrescar datos del comercio en useAuthStore para que los tickets reflejen los cambios sin relogin
@@ -244,9 +256,13 @@ export function ConfigPage() {
       console.error('Error actualizando kiosco:', err)
       const mensaje = typeof err === 'object' && err !== null && 'message' in err && typeof err.message === 'string'
         ? err.message : ''
-      toast.error(mensaje.includes('equipos_comercio')
-        ? 'Falta aplicar supabase_fase_equipos_comercio.sql en Supabase antes de guardar los equipos.'
-        : 'No se pudieron guardar los datos del comercio. Revisá la conexión y los permisos.')
+      if (modoEstricto && mensaje) {
+        toast.error(mensaje)
+      } else {
+        toast.error(mensaje.includes('equipos_comercio')
+          ? 'Falta aplicar supabase_fase_equipos_comercio.sql en Supabase antes de guardar los equipos.'
+          : 'No se pudieron guardar los datos del comercio. Revisá la conexión y los permisos.')
+      }
     } finally {
       setGuardandoKiosco(false)
     }
@@ -556,6 +572,14 @@ export function ConfigPage() {
 
     setEliminandoUsuario(true)
     try {
+      if (modoEstricto) {
+        await cambiarEstadoEmpleadoStrict(usuario.kiosco_id, usuarioAEliminar.id, false)
+        toast.success('Usuario desactivado del sistema')
+        setUsuarioAEliminar(null)
+        cargarDatos()
+        return
+      }
+
       // 1. Intentar eliminación física
       const { error: delError } = await supabase
         .from('usuarios')
@@ -583,6 +607,29 @@ export function ConfigPage() {
       toast.error(err instanceof Error ? err.message : 'Error al eliminar usuario')
     } finally {
       setEliminandoUsuario(false)
+    }
+  }
+
+  const handleReactivarUsuario = async (empleado: Usuario) => {
+    if (!usuario?.kiosco_id || reactivandoUsuarioId) return
+    setReactivandoUsuarioId(empleado.id)
+    try {
+      if (modoEstricto) {
+        await cambiarEstadoEmpleadoStrict(usuario.kiosco_id, empleado.id, true)
+      } else {
+        const { error } = await supabase
+          .from('usuarios')
+          .update({ activo: true })
+          .eq('id', empleado.id)
+        if (error) throw error
+      }
+      toast.success(`Usuario ${empleado.nombre} reactivado`)
+      cargarDatos()
+    } catch (err) {
+      console.error('Error al reactivar usuario:', err)
+      toast.error(err instanceof Error ? err.message : 'No se pudo reactivar el usuario')
+    } finally {
+      setReactivandoUsuarioId(null)
     }
   }
 
@@ -1157,7 +1204,11 @@ export function ConfigPage() {
                       type="button"
                       onClick={async () => {
                         const nuevo = !arqueoCiegoObligatorio
-                        await guardarArqueoCiegoConfig(nuevo)
+                        const ok = await guardarArqueoCiegoConfig(nuevo)
+                        if (!ok) {
+                          toast.error('No se pudo guardar la política de arqueo ciego en el servidor.')
+                          return
+                        }
                         toast.success(
                           nuevo
                             ? 'Arqueo ciego obligatorio activado para cajeros'
@@ -1471,14 +1522,24 @@ export function ConfigPage() {
                                 >
                                   Tu cuenta
                                 </span>
+                              ) : !u.activo ? (
+                                <button
+                                  type="button"
+                                  disabled={reactivandoUsuarioId === u.id}
+                                  onClick={() => handleReactivarUsuario(u)}
+                                  className="inline-flex items-center justify-center px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800/60 rounded-lg transition-all active:scale-95 cursor-pointer shadow-2xs whitespace-nowrap disabled:opacity-50"
+                                  title="Reactivar acceso de este usuario"
+                                >
+                                  {reactivandoUsuarioId === u.id ? 'Reactivando...' : 'Reactivar'}
+                                </button>
                               ) : (
                                 <button
                                   type="button"
                                   onClick={() => setUsuarioAEliminar(u)}
                                   className="inline-flex items-center justify-center px-2.5 py-1 text-xs font-semibold text-red-600 dark:text-red-300 bg-red-50 hover:bg-red-100 dark:bg-red-950/50 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800/60 rounded-lg transition-all active:scale-95 cursor-pointer shadow-2xs whitespace-nowrap"
-                                  title="Eliminar este usuario"
+                                  title={modoEstricto ? 'Desactivar este usuario' : 'Eliminar este usuario'}
                                 >
-                                  Eliminar
+                                  {modoEstricto ? 'Desactivar' : 'Eliminar'}
                                 </button>
                               )}
                             </td>
@@ -1854,7 +1915,7 @@ export function ConfigPage() {
       <Modal
         isOpen={!!usuarioAEliminar}
         onClose={() => setUsuarioAEliminar(null)}
-        title="Eliminar Usuario"
+        title={modoEstricto ? 'Desactivar Usuario' : 'Eliminar Usuario'}
         size="md"
         footer={
           <div className="flex items-center justify-end gap-2.5 w-full">
@@ -1871,7 +1932,7 @@ export function ConfigPage() {
               loading={eliminandoUsuario}
               onClick={handleEliminarUsuario}
             >
-              Confirmar Eliminación
+              {modoEstricto ? 'Confirmar Desactivación' : 'Confirmar Eliminación'}
             </Button>
           </div>
         }
@@ -1879,7 +1940,7 @@ export function ConfigPage() {
         <div className="space-y-3">
           <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-800 dark:text-red-200 space-y-1.5">
             <p className="font-bold text-sm">
-              ¿Estás seguro de eliminar al usuario "{usuarioAEliminar?.nombre}"?
+              ¿Estás seguro de {modoEstricto ? 'desactivar' : 'eliminar'} al usuario "{usuarioAEliminar?.nombre}"?
             </p>
             <p>
               El usuario con rol <strong>{usuarioAEliminar?.rol}</strong> ({usuarioAEliminar?.email || 'Sin correo'}) ya no podrá acceder al sistema ni abrir turnos de caja en este comercio.

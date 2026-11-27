@@ -7,6 +7,19 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC,anon,authenticated,service_role;
 ALTER TABLE public.kioscos ADD COLUMN IF NOT EXISTS direccion text;
 ALTER TABLE public.kioscos ADD COLUMN IF NOT EXISTS telefono text;
 ALTER TABLE public.kioscos ADD COLUMN IF NOT EXISTS rubro text NOT NULL DEFAULT 'KIOSCO';
+ALTER TABLE public.kioscos ADD COLUMN IF NOT EXISTS equipos_comercio jsonb;
+ALTER TABLE public.kioscos ADD COLUMN IF NOT EXISTS arqueo_ciego_obligatorio boolean NOT NULL DEFAULT true;
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.kioscos'::regclass AND conname='kioscos_equipos_comercio_objeto'
+  ) THEN
+    ALTER TABLE public.kioscos ADD CONSTRAINT kioscos_equipos_comercio_objeto
+      CHECK (equipos_comercio IS NULL OR jsonb_typeof(equipos_comercio)='object');
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS auditoria_comercial_comercio_fecha_idx
+  ON public.auditoria_operaciones(kiosco_id,creado_en DESC,id DESC);
 
 CREATE TABLE IF NOT EXISTS public.planes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), nombre text NOT NULL,
@@ -437,6 +450,177 @@ GRANT EXECUTE ON FUNCTION public.renovar_suscripcion_comercial(uuid,uuid,integer
   public.gestionar_ticket_soporte_admin(uuid,uuid,text,text,boolean),
   public.leer_configuracion_comercial(),public.obtener_mi_suscripcion_comercial(),
   public.leer_administracion_comercial() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.actualizar_configuracion_kiosco_dueno(p_operacion_id uuid,p_datos jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public
+AS $$
+DECLARE u public.usuarios%ROWTYPE; k public.kioscos%ROWTYPE; op public.operaciones_escritura%ROWTYPE; salida jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR NOT coalesce(auth.role()='authenticated',false) THEN
+    RAISE EXCEPTION 'Sesión autenticada requerida' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO u FROM public.usuarios WHERE auth_user_id=auth.uid() AND activo LIMIT 1;
+  IF NOT FOUND OR u.rol<>'DUEÑO' OR u.es_superadmin OR u.kiosco_id IS NULL THEN
+    RAISE EXCEPTION 'Sólo el dueño activo del comercio puede modificar su configuración' USING ERRCODE='42501';
+  END IF;
+  IF p_operacion_id IS NULL OR coalesce(jsonb_typeof(p_datos),'')<>'object'
+    OR (p_datos - ARRAY['nombre','direccion','telefono','capacidades_operativas','equipos_comercio','arqueo_ciego_obligatorio'])<>'{}'::jsonb THEN
+    RAISE EXCEPTION 'Datos de configuración del comercio inválidos' USING ERRCODE='22023';
+  END IF;
+  IF p_datos ? 'nombre' AND (jsonb_typeof(p_datos->'nombre')<>'string' OR length(btrim(p_datos->>'nombre')) NOT BETWEEN 1 AND 120) THEN
+    RAISE EXCEPTION 'Nombre del comercio inválido' USING ERRCODE='22023';
+  END IF;
+  IF p_datos ? 'direccion' AND jsonb_typeof(p_datos->'direccion') NOT IN ('string','null') THEN
+    RAISE EXCEPTION 'Dirección inválida' USING ERRCODE='22023';
+  END IF;
+  IF p_datos ? 'direccion' AND length(coalesce(p_datos->>'direccion',''))>300 THEN
+    RAISE EXCEPTION 'Dirección excede el límite permitido' USING ERRCODE='22023';
+  END IF;
+  IF p_datos ? 'telefono' AND jsonb_typeof(p_datos->'telefono') NOT IN ('string','null') THEN
+    RAISE EXCEPTION 'Teléfono inválido' USING ERRCODE='22023';
+  END IF;
+  IF p_datos ? 'telefono' AND length(coalesce(p_datos->>'telefono',''))>60 THEN
+    RAISE EXCEPTION 'Teléfono excede el límite permitido' USING ERRCODE='22023';
+  END IF;
+  IF p_datos ? 'capacidades_operativas' AND (jsonb_typeof(p_datos->'capacidades_operativas')<>'object' OR octet_length((p_datos->'capacidades_operativas')::text)>4096) THEN
+    RAISE EXCEPTION 'Capacidades operativas inválidas' USING ERRCODE='22023';
+  END IF;
+  IF p_datos ? 'equipos_comercio' AND (jsonb_typeof(p_datos->'equipos_comercio') NOT IN ('object','null') OR octet_length(coalesce((p_datos->'equipos_comercio')::text,''))>8192) THEN
+    RAISE EXCEPTION 'Configuración de equipos inválida' USING ERRCODE='22023';
+  END IF;
+  IF p_datos ? 'arqueo_ciego_obligatorio' AND jsonb_typeof(p_datos->'arqueo_ciego_obligatorio')<>'boolean' THEN
+    RAISE EXCEPTION 'Política de arqueo ciego inválida' USING ERRCODE='22023';
+  END IF;
+  IF to_regprocedure('public.exigir_comercio_operativo(uuid)') IS NOT NULL THEN
+    PERFORM public.exigir_comercio_operativo(u.kiosco_id);
+  END IF;
+  INSERT INTO public.operaciones_escritura(id,kiosco_id,usuario_id,tipo,solicitud)
+    VALUES(p_operacion_id,u.kiosco_id,u.id,'CONFIG_KIOSCO_DUENO',p_datos) ON CONFLICT(id) DO NOTHING;
+  SELECT * INTO op FROM public.operaciones_escritura WHERE id=p_operacion_id FOR UPDATE;
+  IF op.kiosco_id<>u.kiosco_id OR op.usuario_id<>u.id OR op.tipo<>'CONFIG_KIOSCO_DUENO' OR op.solicitud<>p_datos THEN
+    RAISE EXCEPTION 'El identificador ya corresponde a otra operación' USING ERRCODE='22023';
+  END IF;
+  IF op.resultado IS NOT NULL THEN RETURN op.resultado; END IF;
+  SELECT * INTO k FROM public.kioscos WHERE id=u.kiosco_id FOR UPDATE;
+  IF k.id IS NULL THEN RAISE EXCEPTION 'Comercio no encontrado' USING ERRCODE='22023'; END IF;
+  UPDATE public.kioscos SET
+    nombre=CASE WHEN p_datos ? 'nombre' THEN btrim(p_datos->>'nombre') ELSE nombre END,
+    direccion=CASE WHEN p_datos ? 'direccion' THEN nullif(btrim(coalesce(p_datos->>'direccion','')),'') ELSE direccion END,
+    telefono=CASE WHEN p_datos ? 'telefono' THEN nullif(btrim(coalesce(p_datos->>'telefono','')),'') ELSE telefono END,
+    capacidades_operativas=CASE WHEN p_datos ? 'capacidades_operativas' THEN p_datos->'capacidades_operativas' ELSE capacidades_operativas END,
+    equipos_comercio=CASE WHEN p_datos ? 'equipos_comercio' THEN CASE WHEN jsonb_typeof(p_datos->'equipos_comercio')='null' THEN NULL ELSE p_datos->'equipos_comercio' END ELSE equipos_comercio END,
+    arqueo_ciego_obligatorio=CASE WHEN p_datos ? 'arqueo_ciego_obligatorio' THEN (p_datos->>'arqueo_ciego_obligatorio')::boolean ELSE arqueo_ciego_obligatorio END
+  WHERE id=k.id RETURNING * INTO k;
+  INSERT INTO public.auditoria_operaciones(kiosco_id,usuario_id,actor_auth_id,actor_rol,accion,entidad,entidad_id,motivo,detalles)
+    VALUES(k.id,u.id,auth.uid(),u.rol,'CONFIGURACION_COMERCIO_ACTUALIZADA','kioscos',k.id,'Actualización de configuración del comercio',p_datos);
+  salida:=jsonb_build_object('success',true,'kiosco',to_jsonb(k));
+  UPDATE public.operaciones_escritura SET resultado=salida WHERE id=p_operacion_id;
+  RETURN salida;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.cambiar_estado_empleado_comercio(p_operacion_id uuid,p_usuario_id uuid,p_activo boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public
+AS $$
+DECLARE u public.usuarios%ROWTYPE; emp public.usuarios%ROWTYPE; op public.operaciones_escritura%ROWTYPE;
+  req jsonb; salida jsonb; max_usr integer; activos_actuales integer; duenos_activos integer;
+BEGIN
+  IF auth.uid() IS NULL OR NOT coalesce(auth.role()='authenticated',false) THEN
+    RAISE EXCEPTION 'Sesión autenticada requerida' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO u FROM public.usuarios WHERE auth_user_id=auth.uid() AND activo LIMIT 1;
+  IF NOT FOUND OR u.rol<>'DUEÑO' OR u.es_superadmin OR u.kiosco_id IS NULL THEN
+    RAISE EXCEPTION 'Sólo el dueño activo del comercio puede administrar empleados' USING ERRCODE='42501';
+  END IF;
+  IF p_operacion_id IS NULL OR p_usuario_id IS NULL OR p_activo IS NULL THEN
+    RAISE EXCEPTION 'Parámetros de estado de usuario inválidos' USING ERRCODE='22023';
+  END IF;
+  IF to_regprocedure('public.exigir_comercio_operativo(uuid)') IS NOT NULL THEN
+    PERFORM public.exigir_comercio_operativo(u.kiosco_id);
+  END IF;
+  req:=jsonb_build_object('usuario_id',p_usuario_id,'activo',p_activo);
+  INSERT INTO public.operaciones_escritura(id,kiosco_id,usuario_id,tipo,solicitud)
+    VALUES(p_operacion_id,u.kiosco_id,u.id,'ESTADO_EMPLEADO_COMERCIO',req) ON CONFLICT(id) DO NOTHING;
+  SELECT * INTO op FROM public.operaciones_escritura WHERE id=p_operacion_id FOR UPDATE;
+  IF op.kiosco_id<>u.kiosco_id OR op.usuario_id<>u.id OR op.tipo<>'ESTADO_EMPLEADO_COMERCIO' OR op.solicitud<>req THEN
+    RAISE EXCEPTION 'El identificador ya corresponde a otra operación' USING ERRCODE='22023';
+  END IF;
+  IF op.resultado IS NOT NULL THEN RETURN op.resultado; END IF;
+  PERFORM 1 FROM public.usuarios WHERE kiosco_id=u.kiosco_id FOR UPDATE;
+  SELECT * INTO emp FROM public.usuarios WHERE id=p_usuario_id AND kiosco_id=u.kiosco_id FOR UPDATE;
+  IF emp.id IS NULL OR emp.es_superadmin THEN
+    RAISE EXCEPTION 'Empleado fuera del comercio' USING ERRCODE='42501';
+  END IF;
+  IF emp.id=u.id AND NOT p_activo THEN
+    RAISE EXCEPTION 'No podés desactivar tu propia cuenta mientras estás conectado' USING ERRCODE='22023';
+  END IF;
+  IF emp.rol='DUEÑO' AND NOT p_activo THEN
+    SELECT count(*)::int INTO duenos_activos FROM public.usuarios WHERE kiosco_id=u.kiosco_id AND rol='DUEÑO' AND activo;
+    IF duenos_activos<=1 THEN
+      RAISE EXCEPTION 'No podés desactivar el único perfil dueño activo del comercio' USING ERRCODE='22023';
+    END IF;
+  END IF;
+  IF p_activo AND NOT emp.activo THEN
+    SELECT p.max_usuarios INTO max_usr FROM public.suscripciones s JOIN public.planes p ON p.id=s.plan_id
+      WHERE s.kiosco_id=u.kiosco_id AND s.estado<>'CANCELADA' LIMIT 1;
+    IF max_usr IS NOT NULL THEN
+      SELECT count(*)::int INTO activos_actuales FROM public.usuarios WHERE kiosco_id=u.kiosco_id AND activo;
+      IF activos_actuales>=max_usr THEN
+        RAISE EXCEPTION 'Límite de usuarios activos del plan alcanzado (% máx.)',max_usr USING ERRCODE='22023';
+      END IF;
+    END IF;
+  END IF;
+  UPDATE public.usuarios SET activo=p_activo WHERE id=emp.id RETURNING * INTO emp;
+  INSERT INTO public.auditoria_operaciones(kiosco_id,usuario_id,actor_auth_id,actor_rol,accion,entidad,entidad_id,motivo,detalles)
+    VALUES(u.kiosco_id,u.id,auth.uid(),u.rol,CASE WHEN p_activo THEN 'USUARIO_REACTIVADO' ELSE 'USUARIO_DESACTIVADO' END,'usuarios',emp.id,CASE WHEN p_activo THEN 'Reactivación de empleado' ELSE 'Desactivación de empleado' END,req);
+  salida:=jsonb_build_object('success',true,'usuario',to_jsonb(emp));
+  UPDATE public.operaciones_escritura SET resultado=salida WHERE id=p_operacion_id;
+  RETURN salida;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.consultar_auditoria_comercial(p_limite integer DEFAULT 50)
+RETURNS TABLE(id uuid,fecha timestamptz,accion text,entidad text,entidad_id uuid,
+  motivo text,actor_auth_id uuid,actor_rol text,detalles jsonb)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE v_actor public.usuarios%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL OR NOT coalesce(auth.role()='authenticated',false) THEN
+    RAISE EXCEPTION 'Sesión requerida' USING ERRCODE='42501';
+  END IF;
+  BEGIN
+    SELECT * INTO STRICT v_actor FROM public.usuarios WHERE auth_user_id=auth.uid() AND activo;
+  EXCEPTION WHEN NO_DATA_FOUND OR TOO_MANY_ROWS THEN
+    RAISE EXCEPTION 'Perfil no disponible' USING ERRCODE='42501';
+  END;
+  IF v_actor.rol IS DISTINCT FROM 'DUEÑO' OR v_actor.kiosco_id IS NULL THEN
+    RAISE EXCEPTION 'Sólo el dueño consulta auditoría' USING ERRCODE='42501';
+  END IF;
+  IF p_limite IS NULL OR p_limite<1 OR p_limite>100 THEN
+    RAISE EXCEPTION 'Límite inválido' USING ERRCODE='22023';
+  END IF;
+  RETURN QUERY SELECT a.id,a.creado_en,a.accion,a.entidad,a.entidad_id,
+    a.motivo,a.actor_auth_id,a.actor_rol,
+    CASE WHEN a.accion='PRECIO_VENTA_MODIFICADO' THEN
+      jsonb_build_object('precio_anterior',a.detalles->'precio_anterior','precio_nuevo',a.detalles->'precio_nuevo')
+      WHEN a.accion='CAJON_RESULTADO_DECLARADO' THEN jsonb_build_object('resultado',a.detalles->'resultado','origen','NAVEGADOR')
+      ELSE '{}'::jsonb END
+    FROM public.auditoria_operaciones a
+    WHERE a.kiosco_id=v_actor.kiosco_id
+      AND ((a.accion='PRECIO_VENTA_MODIFICADO' AND a.entidad='productos')
+        OR (a.accion='VENTA_ANULADA' AND a.entidad='ventas')
+        OR (a.accion='CAJON_APERTURA_SOLICITADA' AND a.entidad='kioscos')
+        OR (a.accion='CAJON_RESULTADO_DECLARADO' AND a.entidad='solicitudes_cajon'))
+    ORDER BY a.creado_en DESC,a.id DESC LIMIT p_limite;
+END $$;
+
+ALTER FUNCTION public.actualizar_configuracion_kiosco_dueno(uuid,jsonb) OWNER TO postgres;
+ALTER FUNCTION public.cambiar_estado_empleado_comercio(uuid,uuid,boolean) OWNER TO postgres;
+ALTER FUNCTION public.consultar_auditoria_comercial(integer) OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.actualizar_configuracion_kiosco_dueno(uuid,jsonb),
+  public.cambiar_estado_empleado_comercio(uuid,uuid,boolean),
+  public.consultar_auditoria_comercial(integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.actualizar_configuracion_kiosco_dueno(uuid,jsonb),
+  public.cambiar_estado_empleado_comercio(uuid,uuid,boolean),
+  public.consultar_auditoria_comercial(integer) TO authenticated;
 CREATE OR REPLACE FUNCTION public.obtener_estado_operativo_comercial()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public
 AS $$

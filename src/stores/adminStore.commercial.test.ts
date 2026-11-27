@@ -89,3 +89,26 @@ it('gestionarTicketSoporte usa SAFE_RPC con idempotencia y rechaza actores no Su
   expect(await useAdminStore.getState().gestionarTicketSoporte('ticket-1', 'EN_PROCESO')).toBe(false)
   expect(mocks.rpc).toHaveBeenCalledTimes(2)
 })
+
+it('cargarDatosAdmin incorpora auditoria de leer_administracion_comercial y limpia estado ante fallo', async () => {
+  const evento = {
+    id: 'aud-1',
+    operacion_id: 'op-1',
+    actor_usuario_id: 'admin',
+    kiosco_id: 'k1',
+    tipo: 'GESTION_TICKET_SOPORTE',
+    estado_nuevo: { ticket: { estado: 'RESUELTO' } },
+    datos: { estado: 'RESUELTO' },
+    creado_en: '2026-11-27T10:00:00Z',
+  }
+  mocks.rpc.mockResolvedValueOnce({
+    data: { kioscos: [], planes: [], pagos: [], auditoria: [evento] },
+    error: null,
+  })
+  await useAdminStore.getState().cargarDatosAdmin()
+  expect(useAdminStore.getState().auditoria).toEqual([evento])
+
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'fallo rpc' } })
+  await useAdminStore.getState().cargarDatosAdmin()
+  expect(useAdminStore.getState().auditoria).toEqual([])
+})

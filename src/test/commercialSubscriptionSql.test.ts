@@ -334,3 +334,173 @@ it('gestionar_ticket_soporte_admin audita por SuperAdmin, es idempotente y recha
   expect(audits).toHaveLength(3)
   expect(audits.every(a => a.kiosco_id === kiosk)).toBe(true)
 })
+
+it('actualizar_configuracion_kiosco_dueno permite al Dueño editar configuración y política de arqueo ciego de forma idempotente y auditada', async () => {
+  for (const uid of [cashier, viewer, admin]) {
+    await actor(uid)
+    await rechazo(
+      () => db.query('SELECT public.actualizar_configuracion_kiosco_dueno($1,$2)', [id(210), JSON.stringify({ nombre: 'Intruso' })]),
+      /Sólo el dueño/,
+    )
+  }
+  // Un dueño de otro comercio sólo afecta su propio comercio, nunca el ajeno
+  await actor(other)
+  const foreignRes = await db.query<{ r: { kiosco: { id: string } } }>(
+    'SELECT public.actualizar_configuracion_kiosco_dueno($1,$2) r',
+    [id(209), JSON.stringify({ nombre: 'Otro Local Propio' })],
+  )
+  expect(foreignRes.rows[0].r.kiosco.id).toBe(foreign)
+  await actor(owner)
+  expect((await db.query<{ nombre: string }>('SELECT nombre FROM public.kioscos WHERE id=$1', [kiosk])).rows[0].nombre).toBe('Local')
+  await actor(owner, 'anon')
+  await rechazo(
+    () => db.query('SELECT public.actualizar_configuracion_kiosco_dueno($1,$2)', [id(210), JSON.stringify({ nombre: 'Anon' })]),
+    /permission denied/,
+  )
+  await actor(owner, 'service_role')
+  await rechazo(
+    () => db.query('SELECT public.actualizar_configuracion_kiosco_dueno($1,$2)', [id(210), JSON.stringify({ nombre: 'Service' })]),
+    /permission denied/,
+  )
+
+  await actor(owner)
+  await rechazo(
+    () => db.query("UPDATE public.kioscos SET nombre='Directo' WHERE id=$1", [kiosk]),
+    /permission denied/,
+  )
+
+  const payload = {
+    nombre: '  Kiosco Central Renovado  ',
+    direccion: '  Av. Siempre Viva 742 ',
+    telefono: ' 1144556677 ',
+    capacidades_operativas: { envases_retornables: true, fiado_clientes: true },
+    equipos_comercio: { caja_1: { nombre: 'Caja Principal' } },
+    arqueo_ciego_obligatorio: false,
+  }
+  const opId = id(211)
+  const first = await db.query<{ r: { success: boolean; kiosco: Record<string, unknown> } }>(
+    'SELECT public.actualizar_configuracion_kiosco_dueno($1,$2) r',
+    [opId, JSON.stringify(payload)],
+  )
+  expect(first.rows[0].r.success).toBe(true)
+  expect(first.rows[0].r.kiosco).toMatchObject({
+    id: kiosk,
+    nombre: 'Kiosco Central Renovado',
+    direccion: 'Av. Siempre Viva 742',
+    telefono: '1144556677',
+    arqueo_ciego_obligatorio: false,
+  })
+
+  const replay = await db.query<{ r: { success: boolean; kiosco: Record<string, unknown> } }>(
+    'SELECT public.actualizar_configuracion_kiosco_dueno($1,$2) r',
+    [opId, JSON.stringify(payload)],
+  )
+  expect(replay.rows[0].r).toEqual(first.rows[0].r)
+
+  await rechazo(
+    () => db.query('SELECT public.actualizar_configuracion_kiosco_dueno($1,$2)', [opId, JSON.stringify({ nombre: 'Otro nombre' })]),
+    /otra operación/,
+  )
+  await rechazo(
+    () => db.query('SELECT public.actualizar_configuracion_kiosco_dueno($1,$2)', [id(212), JSON.stringify({ estado_suscripcion: 'ACTIVO' })]),
+    /inválidos/,
+  )
+
+  await actor(admin)
+  await db.query('SELECT public.cambiar_estado_comercial($1,$2,$3)', [id(213), kiosk, 'SOLO_LECTURA'])
+  await actor(owner)
+  await rechazo(
+    () => db.query('SELECT public.actualizar_configuracion_kiosco_dueno($1,$2)', [id(214), JSON.stringify({ nombre: 'Bloqueado' })]),
+    /estado comercial/,
+  )
+
+  await db.exec('RESET ROLE')
+  const auditCount = (await db.query<{ n: number }>(
+    "SELECT count(*)::int n FROM public.auditoria_operaciones WHERE kiosco_id=$1 AND accion='CONFIGURACION_COMERCIO_ACTUALIZADA'",
+    [kiosk],
+  )).rows[0].n
+  expect(auditCount).toBe(1)
+})
+
+it('cambiar_estado_empleado_comercio gestiona baja/reactivación segura, protege último Dueño y respeta max_usuarios del plan', async () => {
+  await actor(owner)
+  await rechazo(() => db.query('DELETE FROM public.usuarios WHERE id=$1', [id(42)]), /permission denied/)
+  await rechazo(() => db.query('UPDATE public.usuarios SET activo=false WHERE id=$1', [id(42)]), /permission denied/)
+  await rechazo(
+    () => db.query('SELECT public.cambiar_estado_empleado_comercio($1,$2,false)', [id(220), id(41)]),
+    /propia cuenta/,
+  )
+  await rechazo(
+    () => db.query('SELECT public.cambiar_estado_empleado_comercio($1,$2,false)', [id(221), id(44)]),
+    /fuera del comercio/,
+  )
+
+  for (const uid of [cashier, viewer, admin]) {
+    await actor(uid)
+    await rechazo(
+      () => db.query('SELECT public.cambiar_estado_empleado_comercio($1,$2,false)', [id(222), id(42)]),
+      /Sólo el dueño/,
+    )
+  }
+
+  await actor(owner)
+  const opDeactivate = id(223)
+  const deactivated = await db.query<{ r: { success: boolean; usuario: { id: string; activo: boolean } } }>(
+    'SELECT public.cambiar_estado_empleado_comercio($1,$2,false) r',
+    [opDeactivate, id(42)],
+  )
+  expect(deactivated.rows[0].r.usuario).toMatchObject({ id: id(42), activo: false })
+  expect((await db.query<{ r: unknown }>('SELECT public.cambiar_estado_empleado_comercio($1,$2,false) r', [opDeactivate, id(42)])).rows[0].r)
+    .toEqual(deactivated.rows[0].r)
+
+  // Reduce plan max_usuarios to 2 while owner + viewer (2 users) remain active: reactivating cashier must fail!
+  await db.exec('RESET ROLE')
+  await db.query('UPDATE public.planes SET max_usuarios=2 WHERE id=$1', [plan])
+  await actor(owner)
+  await rechazo(
+    () => db.query('SELECT public.cambiar_estado_empleado_comercio($1,$2,true)', [id(224), id(42)]),
+    /Límite de usuarios activos del plan alcanzado/,
+  )
+
+  // Deactivate viewer first (leaving 1 active user), then reactivating cashier succeeds within cap=2.
+  await db.query('SELECT public.cambiar_estado_empleado_comercio($1,$2,false)', [id(225), id(43)])
+  const reactivated = await db.query<{ r: { success: boolean; usuario: { id: string; activo: boolean } } }>(
+    'SELECT public.cambiar_estado_empleado_comercio($1,$2,true) r',
+    [id(226), id(42)],
+  )
+  expect(reactivated.rows[0].r.usuario).toMatchObject({ id: id(42), activo: true })
+})
+
+it('consultar_auditoria_comercial expone sólo eventos permitidos del propio comercio al Dueño', async () => {
+  await db.query(
+    `INSERT INTO public.auditoria_operaciones(kiosco_id,usuario_id,actor_auth_id,actor_rol,accion,entidad,entidad_id,motivo,detalles)
+     VALUES
+       ($1,$2,$3,'DUEÑO','PRECIO_VENTA_MODIFICADO','productos',$4,'Ajuste lista','{"precio_anterior":100,"precio_nuevo":150,"secreto":"no_exponer"}'::jsonb),
+       ($1,$2,$3,'DUEÑO','VENTA_ANULADA','ventas',$5,'Error cobro','{"interno":true}'::jsonb),
+       ($1,$6,$7,'CAJERO','CAJON_RESULTADO_DECLARADO','solicitudes_cajon',$8,'Resultado cajón','{"resultado":"PULSO_ENVIADO","extra":"oculto"}'::jsonb),
+       ($1,$2,$3,'DUEÑO','ACCION_NO_LISTADA','kioscos',$1,'Interno','{}'::jsonb),
+       ($9,$10,$11,'DUEÑO','VENTA_ANULADA','ventas',$12,'Otro local','{}'::jsonb)`,
+    [kiosk, id(41), owner, id(230), id(231), id(42), cashier, id(232), foreign, id(44), other, id(233)],
+  )
+
+  for (const uid of [cashier, viewer, admin]) {
+    await actor(uid)
+    await rechazo(() => db.query('SELECT * FROM public.consultar_auditoria_comercial(50)'), /Sólo el dueño/)
+  }
+
+  await actor(owner)
+  await rechazo(() => db.query('SELECT * FROM public.consultar_auditoria_comercial(0)'), /Límite inválido/)
+  await rechazo(() => db.query('SELECT * FROM public.consultar_auditoria_comercial(101)'), /Límite inválido/)
+
+  const rows = (await db.query<{ accion: string; entidad_id: string; detalles: Record<string, unknown> }>(
+    'SELECT accion,entidad_id,detalles FROM public.consultar_auditoria_comercial(50)',
+  )).rows
+  expect(rows).toHaveLength(3)
+  const precioRow = rows.find(r => r.accion === 'PRECIO_VENTA_MODIFICADO')
+  expect(precioRow?.detalles).toEqual({ precio_anterior: 100, precio_nuevo: 150 })
+  const cajonRow = rows.find(r => r.accion === 'CAJON_RESULTADO_DECLARADO')
+  expect(cajonRow?.detalles).toEqual({ resultado: 'PULSO_ENVIADO', origen: 'NAVEGADOR' })
+  const ventaRow = rows.find(r => r.accion === 'VENTA_ANULADA')
+  expect(ventaRow?.entidad_id).toBe(id(231))
+  expect(ventaRow?.detalles).toEqual({})
+})

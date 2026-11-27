@@ -186,11 +186,11 @@
       "installAfter": "900_final_security.sql",
       "automaticInstall": false,
       "incrementalPath": "../../supabase_fase_comercial_suscripciones.sql",
-      "incrementalSha256": "ced31676e03e64d4f6d1dd2bbfff445be3142b2e034ace6bf3c7c8782bf173aa",
+      "incrementalSha256": "1c9ab6613db128a6a4aae82acf6dd3bb028bfd2f230a7c25f31ca663f9210d85",
       "files": [
         {
           "path": "commercial/001_commercial_subscription.sql",
-          "sha256": "ced31676e03e64d4f6d1dd2bbfff445be3142b2e034ace6bf3c7c8782bf173aa"
+          "sha256": "1c9ab6613db128a6a4aae82acf6dd3bb028bfd2f230a7c25f31ca663f9210d85"
         },
         {
           "path": "commercial/002_commercial_write_gate.sql",
@@ -582,7 +582,7 @@
       "block": "commercial",
       "path": "supabase/bootstrap/commercial/001_commercial_subscription.sql",
       "bootstrapPath": "commercial/001_commercial_subscription.sql",
-      "sha256": "ced31676e03e64d4f6d1dd2bbfff445be3142b2e034ace6bf3c7c8782bf173aa"
+      "sha256": "1c9ab6613db128a6a4aae82acf6dd3bb028bfd2f230a7c25f31ca663f9210d85"
     },
     {
       "order": 45,

@@ -18,6 +18,7 @@ import { hayCobrosManualesPendientes } from '../lib/manualCheckoutClient'
 import { hayOperacionesPilotoPorResolver } from '../lib/pilotCashCloseGuard'
 import { kioskoPilotStrictScopeActivo } from '../lib/kioskPilotScope'
 import { confirmarOperacionPendiente, obtenerIdOperacionPendiente } from '../lib/operationIdempotency'
+import { actualizarConfiguracionKioscoStrict } from '../lib/tenantConfigClient'
 
 interface CajaState {
   sesionActiva: (SesionCaja & { usuario?: Usuario }) | null
@@ -778,6 +779,18 @@ export const useCajaStore = create<CajaState>((set, get) => ({
     const kiosco = useAuthStore.getState().kiosco
     const kid = usuario?.kiosco_id || kiosco?.id
     if (!kid) return false
+
+    if (kioskoPilotStrictScopeActivo()) {
+      try {
+        await actualizarConfiguracionKioscoStrict(kid, { arqueo_ciego_obligatorio: obligatorio })
+        localStorage.setItem(`kioskopos_arqueo_ciego_${kid}`, String(obligatorio))
+        set({ arqueoCiegoObligatorio: obligatorio })
+        return true
+      } catch (e) {
+        console.error('Error guardando arqueo_ciego_obligatorio bajo alcance estricto:', e)
+        return false
+      }
+    }
 
     localStorage.setItem(`kioskopos_arqueo_ciego_${kid}`, String(obligatorio))
     set({ arqueoCiegoObligatorio: obligatorio })

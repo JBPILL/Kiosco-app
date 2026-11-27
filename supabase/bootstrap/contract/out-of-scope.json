@@ -20,8 +20,7 @@
       "admin_eliminar_kiosco": "commercial superadmin is blocked in strict pilot",
       "fn_eliminar_kiosco": "commercial superadmin is blocked in strict pilot",
       "guardar_precios_envases": "shared returnable packaging is out of pilot scope",
-      "decrementar_stock": "legacy checkout path is disabled when transactional checkout flag is true",
-      "consultar_auditoria_comercial": "commercial administration audit is blocked in strict pilot"
+      "decrementar_stock": "legacy checkout path is disabled when transactional checkout flag is true"
     },
     "edgeFunctions": {
       "afip-wsfe": "ARCA/CAE is out of pilot scope"
