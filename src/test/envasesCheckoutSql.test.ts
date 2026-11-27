@@ -176,3 +176,39 @@ it('recupera un ACK histórico retirado sin permitir modificarlo ni pagarlo otra
   await rechazo(()=>devolverEnvases({...s,modalidadEnvases:'ENTREGAR_ENVASES'}),/solicitud original/)
   expect((await estado()).egresos).toBe(0)
 })
+
+it('replay de envases/002, returns/002 y envases/003 es monótono con filas reales DEVOLVER_CLIENTE, AJUSTAR_PENDIENTES y RECIBIR_PENDIENTES',async()=>{
+  await db.exec('RESET ROLE')
+  await db.exec(readFileSync('supabase/bootstrap/envases/003_pending_totals.sql','utf8').replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''))
+  for (const [idx, accion] of [['201','DEVOLVER_CLIENTE'],['202','AJUSTAR_PENDIENTES'],['203','RECIBIR_PENDIENTES']] as const) {
+    const opId = id(Number(idx))
+    await db.query(
+      `INSERT INTO public.envases_operaciones(id,kiosco_id,actor_auth_id,solicitud,resultado)
+       VALUES($1::uuid,$2::uuid,$3::uuid,jsonb_build_object('id',$1::text,'accion',$4::text),jsonb_build_object('id',$1::text));`,
+      [opId, kid, owner, accion],
+    )
+    await db.query(
+      `INSERT INTO public.envases_movimientos(id,kiosco_id,tipo_id,usuario_id,accion,cantidad,stock_resultante,importe,pendientes_delta,pendientes_resultantes)
+       VALUES($1::uuid,$2::uuid,'vidrio',$3::uuid,$4::text,1,1,0,0,0);`,
+      [opId, kid, owner, accion],
+    )
+  }
+  await db.exec(readFileSync('supabase/bootstrap/envases/002_checkout_receipts.sql','utf8').replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''))
+  await db.exec(readFileSync('supabase/bootstrap/returns/002_owner_envases_return.sql','utf8').replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''))
+  await db.exec(readFileSync('supabase/bootstrap/envases/003_pending_totals.sql','utf8').replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''))
+
+  const def = (await db.query<{ d: string }>(`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='public.envases_movimientos'::regclass AND conname='envases_movimientos_accion_check'`)).rows[0].d
+  for (const acc of ['AJUSTAR_SALDO','ENTREGAR_DISTRIBUIDOR','RECIBIR_EFECTIVO','RECIBIR_TICKET','DEVOLVER_CLIENTE','AJUSTAR_PENDIENTES','RECIBIR_PENDIENTES']) {
+    expect(def).toContain(`'${acc}'`)
+  }
+  await rechazo(
+    () => db.query(
+      `INSERT INTO public.envases_operaciones(id,kiosco_id,actor_auth_id,solicitud,resultado) VALUES($1::uuid,$2::uuid,$3::uuid,jsonb_build_object('id',$1::text),jsonb_build_object('id',$1::text));`,
+      [id(204), kid, owner],
+    ).then(() => db.query(
+      `INSERT INTO public.envases_movimientos(id,kiosco_id,tipo_id,usuario_id,accion,cantidad,stock_resultante,importe) VALUES($1::uuid,$2::uuid,'vidrio',$3::uuid,'ACCION_NO_CANONICA',1,1,0);`,
+      [id(204), kid, owner],
+    )),
+    /envases_movimientos_accion_check/,
+  )
+})

@@ -1,12 +1,40 @@
 -- Install after 001_shared_ledger.sql. New Edge flag must remain off until hosted acceptance.
 BEGIN;
 ALTER TABLE public.detalles_venta DROP CONSTRAINT IF EXISTS detalles_venta_subtotal_check;
-ALTER TABLE public.detalles_venta DROP CONSTRAINT IF EXISTS detalles_venta_subtotal_envases_check;
-ALTER TABLE public.detalles_venta ADD CONSTRAINT detalles_venta_subtotal_envases_check
-  CHECK(subtotal>=0 OR (es_devolucion_envase AND precio_unitario=0));
-ALTER TABLE public.envases_movimientos DROP CONSTRAINT IF EXISTS envases_movimientos_accion_check;
-ALTER TABLE public.envases_movimientos ADD CONSTRAINT envases_movimientos_accion_check
-  CHECK(accion IN ('AJUSTAR_SALDO','ENTREGAR_DISTRIBUIDOR','RECIBIR_EFECTIVO','RECIBIR_TICKET'));
+DO $$
+DECLARE
+  v_def text;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.detalles_venta'::regclass
+      AND conname = 'detalles_venta_subtotal_envases_check'
+      AND pg_get_constraintdef(oid) LIKE '%es_devolucion_envase%'
+  ) THEN
+    ALTER TABLE public.detalles_venta DROP CONSTRAINT IF EXISTS detalles_venta_subtotal_envases_check;
+    ALTER TABLE public.detalles_venta ADD CONSTRAINT detalles_venta_subtotal_envases_check
+      CHECK(subtotal>=0 OR (es_devolucion_envase AND precio_unitario=0));
+  END IF;
+
+  SELECT pg_get_constraintdef(oid) INTO v_def
+  FROM pg_constraint
+  WHERE conrelid = 'public.envases_movimientos'::regclass
+    AND conname = 'envases_movimientos_accion_check';
+
+  IF v_def IS NULL OR v_def NOT LIKE '%''RECIBIR_TICKET''%' THEN
+    ALTER TABLE public.envases_movimientos DROP CONSTRAINT IF EXISTS envases_movimientos_accion_check;
+    IF v_def IS NOT NULL AND (v_def LIKE '%''AJUSTAR_PENDIENTES''%' OR v_def LIKE '%''RECIBIR_PENDIENTES''%') THEN
+      ALTER TABLE public.envases_movimientos ADD CONSTRAINT envases_movimientos_accion_check
+        CHECK(accion IN ('AJUSTAR_SALDO','ENTREGAR_DISTRIBUIDOR','RECIBIR_EFECTIVO','RECIBIR_TICKET','DEVOLVER_CLIENTE','AJUSTAR_PENDIENTES','RECIBIR_PENDIENTES'));
+    ELSIF v_def IS NOT NULL AND v_def LIKE '%''DEVOLVER_CLIENTE''%' THEN
+      ALTER TABLE public.envases_movimientos ADD CONSTRAINT envases_movimientos_accion_check
+        CHECK(accion IN ('AJUSTAR_SALDO','ENTREGAR_DISTRIBUIDOR','RECIBIR_EFECTIVO','RECIBIR_TICKET','DEVOLVER_CLIENTE'));
+    ELSE
+      ALTER TABLE public.envases_movimientos ADD CONSTRAINT envases_movimientos_accion_check
+        CHECK(accion IN ('AJUSTAR_SALDO','ENTREGAR_DISTRIBUIDOR','RECIBIR_EFECTIVO','RECIBIR_TICKET'));
+    END IF;
+  END IF;
+END $$;
 CREATE TABLE IF NOT EXISTS public.envases_checkout_operaciones (
   checkout_id uuid PRIMARY KEY REFERENCES public.ventas(id),
   kiosco_id uuid NOT NULL REFERENCES public.kioscos(id),

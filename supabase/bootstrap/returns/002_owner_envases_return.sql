@@ -2,17 +2,42 @@
 -- Existing ACKs (including the retired keep-empties mode) remain recoverable.
 -- Install AFTER returns/001 and envases/002. Never enables a commerce.
 BEGIN;
-ALTER TABLE public.devoluciones_parciales_atomicas DROP CONSTRAINT IF EXISTS devoluciones_parciales_atomicas_check;
-ALTER TABLE public.devoluciones_parciales_atomicas ADD CONSTRAINT devoluciones_parciales_atomicas_check
- CHECK ((jsonb_typeof(solicitud)='object'
-   AND solicitud->>'id'=id::text AND solicitud->>'ventaId'=venta_id::text
-   AND jsonb_typeof(solicitud->'items')='array'
-   AND (solicitud->'version'='1'::jsonb OR (solicitud->'version'='2'::jsonb
-     AND solicitud->>'modalidadEnvases' IN ('CONSERVAR_ENVASES','ENTREGAR_ENVASES')
-     AND resultado#>>'{envases,modalidad}'=solicitud->>'modalidadEnvases'))) IS TRUE);
-ALTER TABLE public.envases_movimientos DROP CONSTRAINT IF EXISTS envases_movimientos_accion_check;
-ALTER TABLE public.envases_movimientos ADD CONSTRAINT envases_movimientos_accion_check
- CHECK(accion IN ('AJUSTAR_SALDO','ENTREGAR_DISTRIBUIDOR','RECIBIR_EFECTIVO','RECIBIR_TICKET','DEVOLVER_CLIENTE'));
+DO $$
+DECLARE
+  v_def text;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.devoluciones_parciales_atomicas'::regclass
+      AND conname = 'devoluciones_parciales_atomicas_check'
+      AND pg_get_constraintdef(oid) LIKE '%modalidadEnvases%'
+  ) THEN
+    ALTER TABLE public.devoluciones_parciales_atomicas DROP CONSTRAINT IF EXISTS devoluciones_parciales_atomicas_check;
+    ALTER TABLE public.devoluciones_parciales_atomicas ADD CONSTRAINT devoluciones_parciales_atomicas_check
+      CHECK ((jsonb_typeof(solicitud)='object'
+        AND solicitud->>'id'=id::text AND solicitud->>'ventaId'=venta_id::text
+        AND jsonb_typeof(solicitud->'items')='array'
+        AND (solicitud->'version'='1'::jsonb OR (solicitud->'version'='2'::jsonb
+          AND solicitud->>'modalidadEnvases' IN ('CONSERVAR_ENVASES','ENTREGAR_ENVASES')
+          AND resultado#>>'{envases,modalidad}'=solicitud->>'modalidadEnvases'))) IS TRUE);
+  END IF;
+
+  SELECT pg_get_constraintdef(oid) INTO v_def
+  FROM pg_constraint
+  WHERE conrelid = 'public.envases_movimientos'::regclass
+    AND conname = 'envases_movimientos_accion_check';
+
+  IF v_def IS NULL OR v_def NOT LIKE '%''DEVOLVER_CLIENTE''%' THEN
+    ALTER TABLE public.envases_movimientos DROP CONSTRAINT IF EXISTS envases_movimientos_accion_check;
+    IF v_def IS NOT NULL AND (v_def LIKE '%''AJUSTAR_PENDIENTES''%' OR v_def LIKE '%''RECIBIR_PENDIENTES''%') THEN
+      ALTER TABLE public.envases_movimientos ADD CONSTRAINT envases_movimientos_accion_check
+        CHECK(accion IN ('AJUSTAR_SALDO','ENTREGAR_DISTRIBUIDOR','RECIBIR_EFECTIVO','RECIBIR_TICKET','DEVOLVER_CLIENTE','AJUSTAR_PENDIENTES','RECIBIR_PENDIENTES'));
+    ELSE
+      ALTER TABLE public.envases_movimientos ADD CONSTRAINT envases_movimientos_accion_check
+        CHECK(accion IN ('AJUSTAR_SALDO','ENTREGAR_DISTRIBUIDOR','RECIBIR_EFECTIVO','RECIBIR_TICKET','DEVOLVER_CLIENTE'));
+    END IF;
+  END IF;
+END $$;
 CREATE OR REPLACE FUNCTION public.preparar_devolucion_envases_piloto(p_solicitud jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE actor public.usuarios%ROWTYPE; v public.ventas%ROWTYPE; op public.checkout_manuales%ROWTYPE;

@@ -223,7 +223,7 @@
         },
         {
           "path": "envases/002_checkout_receipts.sql",
-          "sha256": "6120b87b618ff027b691cbc1e2b52380542e343c592193aa899dcfea90b162e5"
+          "sha256": "cc729a48ba6ff04b6f606f4d7ec5ad8964d4bdce867ac3c3c9d6b80938c5a681"
         }
       ]
     },
@@ -255,7 +255,7 @@
         },
         {
           "path": "returns/002_owner_envases_return.sql",
-          "sha256": "0cac14f18f57aa6ce16aed9d233a84421220043b0b1e0a5b81ee76b6f0b13b13"
+          "sha256": "e90097b17c1718a4b752555345095dcf09829a9197d7db8c25f26f16bc558a53"
         }
       ]
     },
@@ -617,7 +617,7 @@
       "block": "envases-core",
       "path": "supabase/bootstrap/envases/002_checkout_receipts.sql",
       "bootstrapPath": "envases/002_checkout_receipts.sql",
-      "sha256": "6120b87b618ff027b691cbc1e2b52380542e343c592193aa899dcfea90b162e5"
+      "sha256": "cc729a48ba6ff04b6f606f4d7ec5ad8964d4bdce867ac3c3c9d6b80938c5a681"
     },
     {
       "order": 50,
@@ -652,7 +652,7 @@
       "block": "returns-core",
       "path": "supabase/bootstrap/returns/002_owner_envases_return.sql",
       "bootstrapPath": "returns/002_owner_envases_return.sql",
-      "sha256": "0cac14f18f57aa6ce16aed9d233a84421220043b0b1e0a5b81ee76b6f0b13b13"
+      "sha256": "e90097b17c1718a4b752555345095dcf09829a9197d7db8c25f26f16bc558a53"
     },
     {
       "order": 55,
