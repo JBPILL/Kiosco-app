@@ -2,7 +2,8 @@
 // Estrategia Network-First: Siempre intenta obtener la versión más reciente de la red.
 // Si no hay conexión a internet, usa la copia local guardada en caché.
 
-const CACHE_NAME = 'alpaso-pos-v27'
+const CACHE_NAME = 'alpaso-pos-v28'
+
 function isValidAssetResponse(request, response) {
   const path = new URL(request.url).pathname
   const type = (response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase()
@@ -12,6 +13,25 @@ function isValidAssetResponse(request, response) {
   if (request.destination === 'style' || path.endsWith('.css')) return type === 'text/css'
   return true
 }
+
+function isHtmlResponse(response) {
+  const type = (response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase()
+  return type === 'text/html'
+}
+
+// En navegadores, fetch() same-origin devuelve 'basic'; new Response() sintético en pruebas devuelve 'default'.
+// Se rechazan explícitamente respuestas 'opaque', 'opaqueredirect', 'cors' y 'error'.
+function isCacheableSameOriginResponse(response) {
+  return response.status === 200 && (response.type === 'basic' || response.type === 'default')
+}
+
+function offlineResponse() {
+  return new Response('Sin conexión', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  })
+}
+
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -43,10 +63,16 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url)
+  const { request } = event
 
-  // Ignorar métodos no GET y esquemas que no sean HTTP/HTTPS (extensiones, etc.)
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
+  if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') {
+    return
+  }
+
+  const url = new URL(request.url)
+
+  // Ignorar métodos no GET y orígenes externos (extensiones, etc.)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) {
     return
   }
 
@@ -55,27 +81,53 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Network-First para assets y navegación
+  // Navegación SPA: Network-First y cacheo de la shell HTML únicamente bajo '/index.html'
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.status === 200 && response.type === 'basic' && isHtmlResponse(response)) {
+            const clone = response.clone()
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone)).catch(() => {})
+            )
+          }
+          return response
+        })
+        .catch(async () => {
+          return (await caches.match('/index.html')) || offlineResponse()
+        })
+    )
+    return
+  }
+
+  // Assets estáticos (no navegación): Network-First con validación MIME estricta
   event.respondWith(
-    fetch(event.request)
+    fetch(request)
       .then((response) => {
-        if (response.status === 200 && !isValidAssetResponse(event.request, response)) {
-          return new Response('Recurso inválido. Actualizá la aplicación.', { status: 502, headers: { 'Cache-Control': 'no-store' } })
+        if (response.status === 200 && !isValidAssetResponse(request, response)) {
+          return new Response('Recurso inválido. Actualizá la aplicación.', {
+            status: 502,
+            headers: {
+              'Cache-Control': 'no-store',
+              'Content-Type': 'text/plain; charset=utf-8',
+            },
+          })
         }
-        if (response.status === 200) {
+        if (isCacheableSameOriginResponse(response)) {
           const clone = response.clone()
-          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {}))
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {})
+          )
         }
         return response
       })
-      .catch(() => {
-        return caches.match(event.request).then((cached) => {
-          if (cached && isValidAssetResponse(event.request, cached)) return cached
-          if (event.request.mode === 'navigate') {
-            return caches.match('/index.html')
-          }
-          return new Response('Sin conexión', { status: 503 })
-        })
+      .catch(async () => {
+        const cached = await caches.match(request)
+        if (cached && isValidAssetResponse(request, cached)) {
+          return cached
+        }
+        return offlineResponse()
       })
   )
 })
