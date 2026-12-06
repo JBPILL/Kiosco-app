@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "environment": "PRODUCCION",
+  "projectRef": "lllkjnqpltnwvxzphncr",
+  "custodyModel": "DELEGATED_SAAS_CERTIFICATE_WSFE",
+  "additiveToCanonical56": true,
+  "files": [
+    {
+      "order": 1,
+      "path": "001_fiscal_production_schema.sql",
+      "sha256": "91e7496530c351e58357e96c11359165f823a196cae61a8f57e2286d17b477fb"
+    },
+    {
+      "order": 2,
+      "path": "002_fiscal_production_ta_and_catalogs.sql",
+      "sha256": "683a028c9c49b95562c61783f29052835a30d3767fae275c9d71047bdae61ae7"
+    },
+    {
+      "order": 3,
+      "path": "003_fiscal_production_rpcs.sql",
+      "sha256": "a8547be5190a45399f8ca89f121804a002805a190dabaa340c8044f243889d02"
+    }
+  ]
+}
