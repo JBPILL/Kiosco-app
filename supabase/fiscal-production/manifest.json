@@ -19,6 +19,11 @@
       "order": 3,
       "path": "003_fiscal_production_rpcs.sql",
       "sha256": "a8547be5190a45399f8ca89f121804a002805a190dabaa340c8044f243889d02"
+    },
+    {
+      "order": 4,
+      "path": "004_fiscal_production_profile_rpcs.sql",
+      "sha256": "28bee4303291f3cea2b61c7f0507568b468e47ed733944202188f6e2eacf8dc8"
     }
   ]
 }
