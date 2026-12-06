@@ -3,66 +3,122 @@ import { useAFIPStore, validarCUIT } from '../../stores/afipStore'
 import { useAuthStore } from '../../stores/authStore'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
-import { TicketReceiptModal, type TicketData } from '../pos/TicketReceiptModal'
-import type { ConfiguracionAFIP, CondicionIvaAFIP, EntornoAFIP } from '../../types/afip'
+import type { CondicionIvaAFIP, ConfiguracionAFIP } from '../../types/afip'
 import toast from 'react-hot-toast'
-import { enmascararFechaInicioActividades, errorFechaInicioActividades, normalizarFechaInicioActividades } from '../../lib/afipFecha'
+import {
+  enmascararFechaInicioActividades,
+  errorFechaInicioActividades,
+  normalizarFechaInicioActividades,
+} from '../../lib/afipFecha'
+
+function normalizarFechaInicial(valor: string | null | undefined): string {
+  if (!valor) return ''
+  try {
+    return normalizarFechaInicioActividades(valor)
+  } catch {
+    return valor
+  }
+}
 
 export function AFIPConfigSection() {
-  const cuitInputRef = useRef<HTMLInputElement>(null)
-  const puntoVentaInputRef = useRef<HTMLInputElement>(null)
-  const fechaInicioInputRef = useRef<HTMLInputElement>(null)
-
   const { usuario } = useAuthStore()
-  const esDuenio = usuario?.rol === 'DUEÑO' || usuario?.es_superadmin
-  const { config, cargando, guardando, cargarConfiguracion, guardarConfiguracion, emitirComprobantePrueba } =
-    useAFIPStore()
-
-  // Estado local del formulario
-  const [habilitado, setHabilitado] = useState(false)
-  const [cuit, setCuit] = useState('')
-  const [razonSocial, setRazonSocial] = useState('')
-  const [condicionIva, setCondicionIva] = useState<CondicionIvaAFIP>('MONOTRIBUTO')
-  const [puntoVenta, setPuntoVenta] = useState(2)
-  const [iibb, setIibb] = useState('')
-  const [inicioActividades, setInicioActividades] = useState('')
-  const [fechaInicioRevisada, setFechaInicioRevisada] = useState(false)
-  const [entorno, setEntorno] = useState<EntornoAFIP>('HOMOLOGACION')
-  const [facturarAutomatico, setFacturarAutomatico] = useState(false)
-  const [montoMinimoAuto, setMontoMinimoAuto] = useState(0)
-
-  // Estado para guía desplegable
-  const [mostrarGuia, setMostrarGuia] = useState(false)
-
-  // Modal de ticket de prueba
-  const [ticketPrueba, setTicketPrueba] = useState<TicketData | null>(null)
-  const [generandoPrueba, setGenerandoPrueba] = useState(false)
+  const {
+    config,
+    cargando,
+    guardando,
+    moduloDisponible,
+    avisoDisponibilidad,
+    ultimoError,
+    cargarConfiguracion,
+    guardarConfiguracion,
+  } = useAFIPStore()
 
   useEffect(() => {
-    cargarConfiguracion()
+    void cargarConfiguracion()
   }, [cargarConfiguracion])
 
-  useEffect(() => {
-    if (config) {
-      setHabilitado(config.habilitado)
-      setCuit(config.cuit || '')
-      setRazonSocial(config.razon_social || '')
-      setCondicionIva(config.condicion_iva || 'MONOTRIBUTO')
-      setPuntoVenta(config.punto_venta || 2)
-      setIibb(config.iibb || '')
-      try { setInicioActividades(normalizarFechaInicioActividades(config.inicio_actividades)) }
-      catch { setInicioActividades(config.inicio_actividades || '') }
-      setFechaInicioRevisada(false)
-      setEntorno(config.entorno || 'HOMOLOGACION')
-      setFacturarAutomatico(config.facturar_automatico || false)
-      setMontoMinimoAuto(config.monto_minimo_auto || 0)
-    }
-  }, [config])
+  if (cargando && !config) {
+    return (
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mr-2" />
+        <span className="text-sm text-gray-500 dark:text-gray-400">Cargando ficha fiscal ARCA...</span>
+      </div>
+    )
+  }
 
-  // Validación de CUIT en vivo
+  const formKey = [
+    config?.existe ? '1' : '0',
+    config?.habilitado ? '1' : '0',
+    config?.cuit ?? '',
+    config?.punto_venta ?? 1,
+    config?.condicion_iva ?? 'MONOTRIBUTO',
+    config?.razon_social ?? '',
+    config?.domicilio_comercial ?? '',
+    config?.iibb ?? '',
+    config?.inicio_actividades ?? '',
+    config?.updated_at ?? '',
+  ].join('|')
+
+  return (
+    <AFIPConfigForm
+      key={formKey}
+      usuario={usuario}
+      config={config}
+      guardando={guardando}
+      moduloDisponible={moduloDisponible}
+      avisoDisponibilidad={avisoDisponibilidad}
+      ultimoError={ultimoError}
+      guardarConfiguracion={guardarConfiguracion}
+    />
+  )
+}
+
+interface AFIPConfigFormProps {
+  usuario: ReturnType<typeof useAuthStore.getState>['usuario']
+  config: ConfiguracionAFIP | null
+  guardando: boolean
+  moduloDisponible: boolean
+  avisoDisponibilidad: string | null
+  ultimoError: string | null
+  guardarConfiguracion: (nuevaConfig: Partial<ConfiguracionAFIP>) => Promise<boolean>
+}
+
+function AFIPConfigForm({
+  usuario,
+  config,
+  guardando,
+  moduloDisponible,
+  avisoDisponibilidad,
+  ultimoError,
+  guardarConfiguracion,
+}: AFIPConfigFormProps) {
+  const cuitInputRef = useRef<HTMLInputElement>(null)
+  const puntoVentaInputRef = useRef<HTMLInputElement>(null)
+  const razonSocialInputRef = useRef<HTMLInputElement>(null)
+  const domicilioInputRef = useRef<HTMLInputElement>(null)
+  const fechaInicioInputRef = useRef<HTMLInputElement>(null)
+
+  const esDuenoOperativo = usuario?.rol === 'DUEÑO' && !usuario?.es_superadmin
+
+  const [cuit, setCuit] = useState(config?.cuit || '')
+  const [razonSocial, setRazonSocial] = useState(config?.razon_social || '')
+  const [domicilioComercial, setDomicilioComercial] = useState(config?.domicilio_comercial || '')
+  const [condicionIva, setCondicionIva] = useState<CondicionIvaAFIP>(config?.condicion_iva || 'MONOTRIBUTO')
+  const [puntoVenta, setPuntoVenta] = useState(config?.punto_venta || 1)
+  const [iibb, setIibb] = useState(config?.iibb || '')
+  const [inicioActividades, setInicioActividades] = useState(() =>
+    normalizarFechaInicial(config?.inicio_actividades),
+  )
+  const [fechaInicioRevisada, setFechaInicioRevisada] = useState(false)
+  const [mostrarGuia, setMostrarGuia] = useState(false)
+
+  const habilitado = Boolean(config?.habilitado)
+  const certificadoVinculado = Boolean(config?.certificado_delegado_vinculado)
+  const camposCriticosBloqueados = habilitado
   const cuitLimpio = cuit.replace(/\D/g, '')
   const cuitValido = cuitLimpio.length === 11 ? validarCUIT(cuitLimpio) : null
   const errorFecha = errorFechaInicioActividades(inicioActividades)
+
   const validarFecha = () => {
     setFechaInicioRevisada(true)
     if (!errorFecha) return true
@@ -75,438 +131,325 @@ export function AFIPConfigSection() {
     e.preventDefault()
     if (guardando) return
 
-    if (!esDuenio) {
-      toast.error('Acceso denegado: Solo el Dueño puede modificar la configuración fiscal')
+    if (!esDuenoOperativo) {
+      toast.error('Solo el Dueño activo del comercio puede modificar la ficha fiscal desde Configuración.')
+      return
+    }
+    if (!moduloDisponible) {
+      toast.error(avisoDisponibilidad || 'La ficha fiscal de Producción todavía no está disponible.')
       return
     }
 
-    if (cuitLimpio && !validarCUIT(cuitLimpio)) {
-      toast.error('El CUIT ingresado no es válido según el algoritmo Módulo 11 de ARCA')
-      cuitInputRef.current?.focus()
-      return
-    }
-    if (!validarFecha()) return
-
-    if (habilitado) {
-      if (!cuitLimpio) {
-        toast.error('Debés ingresar el CUIT para habilitar la facturación ARCA')
+    if (!camposCriticosBloqueados) {
+      if (!cuitLimpio || !validarCUIT(cuitLimpio)) {
+        toast.error('Ingresá un CUIT Emisor válido de 11 dígitos (dígito verificador Módulo 11 de ARCA).')
         cuitInputRef.current?.focus()
         return
       }
-      if (puntoVenta <= 0) {
-        toast.error('El Punto de Venta debe ser mayor a 0 (ej: 2)')
+      const pvNum = Number(puntoVenta)
+      if (!Number.isInteger(pvNum) || pvNum < 1 || pvNum > 99998) {
+        toast.error('El Punto de Venta debe ser un entero entre 1 y 99998.')
         puntoVentaInputRef.current?.focus()
         return
       }
     }
+
+    if (razonSocial.trim().length < 2) {
+      toast.error('Ingresá la Razón Social (mínimo 2 caracteres).')
+      razonSocialInputRef.current?.focus()
+      return
+    }
+
+    if (domicilioComercial.trim().length < 3) {
+      toast.error('Ingresá el Domicilio Comercial (mínimo 3 caracteres).')
+      domicilioInputRef.current?.focus()
+      return
+    }
+
+    if (iibb.trim().length > 0 && iibb.trim().length < 2) {
+      toast.error('Ingresos Brutos debe quedar vacío o tener al menos 2 caracteres.')
+      return
+    }
+
+    if (!validarFecha()) return
 
     const nuevaConfig: Partial<ConfiguracionAFIP> = {
-      habilitado,
-      cuit: cuitLimpio,
       razon_social: razonSocial.trim(),
-      condicion_iva: condicionIva,
-      punto_venta: Number(puntoVenta),
+      domicilio_comercial: domicilioComercial.trim(),
       iibb: iibb.trim(),
       inicio_actividades: inicioActividades.trim(),
-      entorno,
-      facturar_automatico: facturarAutomatico,
-      monto_minimo_auto: Number(montoMinimoAuto) || 0,
+      ...(camposCriticosBloqueados
+        ? {}
+        : {
+            cuit: cuitLimpio,
+            punto_venta: Number(puntoVenta),
+            condicion_iva: condicionIva,
+          }),
     }
 
-    const ok = await guardarConfiguracion(nuevaConfig)
-    if (ok) {
-      // guardarConfiguracion ya emite toast de éxito
-    }
-  }
-
-  const handleToggleHabilitado = async () => {
-    if (guardando) return
-    if (!esDuenio) {
-      toast.error('Acceso denegado: Solo el Dueño puede modificar la configuración fiscal')
-      return
-    }
-
-    const nuevoEstado = !habilitado
-    if (!validarFecha()) return
-
-    if (nuevoEstado) {
-      if (!cuitLimpio) {
-        toast.error('Para activar la facturación ARCA, primero ingresá tu CUIT (11 dígitos) en el formulario de abajo')
-        cuitInputRef.current?.focus()
-        return
-      }
-      if (!validarCUIT(cuitLimpio)) {
-        toast.error('El CUIT ingresado no es válido según el algoritmo Módulo 11 de ARCA')
-        cuitInputRef.current?.focus()
-        return
-      }
-      if (puntoVenta <= 0) {
-        toast.error('El Punto de Venta debe ser mayor a 0 (ej: 2)')
-        puntoVentaInputRef.current?.focus()
-        return
-      }
-    }
-
-    setHabilitado(nuevoEstado)
-
-    const ok = await guardarConfiguracion({
-      habilitado: nuevoEstado,
-      cuit: cuitLimpio,
-      razon_social: razonSocial.trim(),
-      condicion_iva: condicionIva,
-      punto_venta: Number(puntoVenta),
-      iibb: iibb.trim(),
-      inicio_actividades: inicioActividades.trim(),
-      entorno,
-      facturar_automatico: facturarAutomatico,
-      monto_minimo_auto: Number(montoMinimoAuto) || 0,
-    })
-
-    if (!ok) {
-      // Revertir si falló
-      setHabilitado(!nuevoEstado)
-    }
-  }
-
-  const handleProbarComprobante = async () => {
-    if (generandoPrueba) return
-    setGenerandoPrueba(true)
-    try {
-      const res = await emitirComprobantePrueba()
-      if (!res) {
-        toast.error('No se pudo generar el comprobante de prueba')
-        return
-      }
-
-      // Estructurar TicketData para el modal de impresión
-      const dataTicketPrueba: TicketData = {
-        ventaId: 'TEST-' + Math.floor(1000 + Math.random() * 9000),
-        fecha: new Date().toISOString(),
-        items: [
-          { descripcion: 'Gaseosa Cola 500ml', cantidad: 1, precioUnitario: 900, subtotal: 900 },
-          { descripcion: 'Alfajor Triple Chocolate', cantidad: 1, precioUnitario: 600, subtotal: 600 },
-        ],
-        subtotal: 1500,
-        total: 1500,
-        medioPago: 'EFECTIVO',
-        pagaCon: 2000,
-        vuelto: 500,
-        kioscoNombre: razonSocial || 'KioskoPOS Demo',
-        kioscoDireccion: 'Av. Siempre Viva 742',
-        kioscoTelefono: '011-4455-6677',
-        cajeroNombre: 'Cajero de Prueba',
-        clienteNombre: 'Consumidor Final',
-        afip: {
-          tipoComprobante: res.tipo_comprobante,
-          tipoComprobanteNombre: `Factura ${res.letra}`,
-          letra: res.letra,
-          puntoVenta: res.punto_venta,
-          nroComprobante: res.nro_comprobante,
-          cae: res.cae,
-          vtoCae: res.vto_cae,
-          qrUrl: res.qr_url,
-          cuitEmisor: res.cuit_emisor,
-          condicionIva: res.condicion_iva,
-          iibb: res.iibb,
-          inicioActividades: res.inicio_actividades,
-          tipoDocCliente: 99,
-          nroDocCliente: '0',
-        },
-      }
-
-      setTicketPrueba(dataTicketPrueba)
-    } catch (err) {
-      console.error(err)
-      toast.error('Error al emitir comprobante de prueba')
-    } finally {
-      setGenerandoPrueba(false)
-    }
-  }
-
-  if (cargando) {
-    return (
-      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 animate-pulse">
-        <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-1/3 mb-4"></div>
-        <div className="h-4 bg-gray-100 dark:bg-gray-700/50 rounded w-2/3 mb-6"></div>
-        <div className="h-24 bg-gray-100 dark:bg-gray-700/50 rounded"></div>
-      </div>
-    )
+    await guardarConfiguracion(nuevaConfig)
   }
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 space-y-6">
-      {/* Encabezado y Switch Habilitar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-100 dark:border-gray-700">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-              Facturación Electrónica ARCA (WSFEv1)
-            </h2>
-            <span
-              className={`px-2.5 py-0.5 text-xs font-bold rounded-full ${
-                habilitado
-                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                  : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
-              }`}
-            >
-              {habilitado ? 'Habilitada' : 'Deshabilitada'}
-            </span>
+    <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-xs">
+      {/* Encabezado */}
+      <div className="px-5 py-4 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-r from-blue-50/70 to-indigo-50/70 dark:from-blue-950/30 dark:to-indigo-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-600/15 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-lg">
+            AR
           </div>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Emisión de Facturas C y B electrónicas con CAE y código QR oficial (RG 4892) para tickets térmicos y digitales.
-          </p>
-        </div>
-
-        {/* Toggle principal accesible con posicion fija y animacion fluida */}
-        <div className="flex items-center gap-3 select-none flex-shrink-0 w-36 sm:w-40 justify-start">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={habilitado}
-            onClick={handleToggleHabilitado}
-            className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-              habilitado ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-xs ring-0 transition duration-200 ease-in-out ${
-                habilitado ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
-          </button>
-          <span className="text-sm font-semibold text-gray-900 dark:text-gray-200 w-24 flex-shrink-0 select-none">
-            {habilitado ? 'Activa en POS' : 'Inactiva'}
-          </span>
+          <div>
+            <h2 className="font-bold text-gray-900 dark:text-white flex items-center gap-2 flex-wrap">
+              Facturación Electrónica ARCA (Producción)
+              <span
+                className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                  habilitado
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}
+              >
+                {habilitado ? 'Habilitada por SuperAdmin' : 'Pendiente de habilitación'}
+              </span>
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Ficha fiscal persistente de tu comercio bajo certificado SaaS delegado (<code className="font-mono">wsfe</code>)
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Formulario de Configuración Fiscal */}
-      <form onSubmit={handleGuardar} className="space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* CUIT */}
-          <div>
-            <Input
-              ref={cuitInputRef}
-              label="CUIT del Titular / Comercio *"
-              placeholder="Ej: 20351234568 (11 dígitos sin guiones)"
-              value={cuit}
-              onChange={(e) => setCuit(e.target.value)}
-              required={habilitado}
-            />
-            {cuitLimpio.length > 0 && (
-              <p
-                className={`text-xs mt-1 font-medium ${
-                  cuitValido
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : cuitLimpio.length === 11
-                    ? 'text-red-600 dark:text-red-400'
-                    : 'text-gray-400'
-                }`}
-              >
-                {cuitValido
-                  ? 'CUIT válido (verificación Módulo 11 aprobada)'
-                  : cuitLimpio.length === 11
-                  ? 'CUIT inválido (no coincide con el dígito verificador)'
-                  : `Ingresados ${cuitLimpio.length} de 11 dígitos`}
-              </p>
-            )}
+      <div className="p-5 space-y-5">
+        {/* Aviso de degradación limpia si 004 no está aplicada o el módulo está desactivado */}
+        {!moduloDisponible && (avisoDisponibilidad || ultimoError) && (
+          <div
+            role="status"
+            className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200"
+          >
+            <strong>Módulo en espera:</strong> {avisoDisponibilidad || ultimoError}
           </div>
+        )}
 
-          {/* Razón Social */}
-          <Input
-            label="Razón Social o Nombre de Fantasía"
-            placeholder="Ej: Juan Pérez / Kiosco El Sol"
-            value={razonSocial}
-            onChange={(e) => setRazonSocial(e.target.value)}
-          />
+        {/* Aviso si es SuperAdmin o un rol sin permiso de dueño */}
+        {!esDuenoOperativo && (
+          <div
+            role="status"
+            className="p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-xs text-indigo-900 dark:text-indigo-200"
+          >
+            {usuario?.es_superadmin
+              ? 'Como SuperAdmin, la gestión multi-tenant de fichas fiscales y habilitaciones se realiza desde el panel de Administración (/admin > Gestión Fiscal ARCA).'
+              : 'Solo el Dueño activo del comercio puede editar la ficha fiscal.'}
+          </div>
+        )}
 
-          {/* Condición ante el IVA */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Condición ante el IVA *
-            </label>
-            <select
-              value={condicionIva}
-              onChange={(e) => setCondicionIva(e.target.value as CondicionIvaAFIP)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 disabled:opacity-60 disabled:bg-gray-100 dark:disabled:bg-gray-900"
+        {/* Estado de delegación wsfe y habilitación */}
+        <div
+          className={`p-4 rounded-xl border text-xs space-y-1.5 ${
+            habilitado
+              ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200'
+              : 'bg-blue-50/60 dark:bg-blue-950/25 border-blue-200 dark:border-blue-800/60 text-blue-900 dark:text-blue-200'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold">
+              {habilitado
+                ? 'Estado fiscal: Habilitada para ARCA Producción'
+                : certificadoVinculado
+                ? 'Estado fiscal: Certificado delegado vinculado — pendiente de activación por SuperAdmin'
+                : 'Estado fiscal: Pendiente de delegación wsfe y habilitación por SuperAdmin'}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-md font-semibold text-[11px] ${
+                certificadoVinculado
+                  ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+              }`}
             >
-              <option value="MONOTRIBUTO">Responsable Monotributo (Emite Factura C)</option>
-              <option value="RESPONSABLE_INSCRIPTO">Responsable Inscripto (Emite Factura B / A)</option>
-            </select>
+              {certificadoVinculado ? 'Certificado SaaS delegado vinculado' : 'Sin certificado delegado vinculado'}
+            </span>
           </div>
-
-          {/* Punto de Venta ARCA */}
-          <div>
-            <Input
-              ref={puntoVentaInputRef}
-              label="Punto de Venta ARCA *"
-              type="number"
-              min={1}
-              max={9999}
-              placeholder="Ej: 2"
-              value={puntoVenta.toString()}
-              onChange={(e) => setPuntoVenta(parseInt(e.target.value) || 1)}
-              required={habilitado}
-            />
-            <p className="text-[11px] text-gray-400 mt-0.5">
-              Debe ser un punto de venta habilitado en ARCA para "Facturación Web Services".
-            </p>
-          </div>
-
-          {/* Ingresos Brutos */}
-          <Input
-            label="Número de Ingresos Brutos (IIBB)"
-            placeholder="Ej: 20-35123456-8 o Exento"
-            value={iibb}
-            onChange={(e) => setIibb(e.target.value)}
-          />
-
-          {/* Inicio de Actividades */}
-          <Input
-            ref={fechaInicioInputRef}
-            label="Fecha Inicio de Actividades"
-            aria-label="Fecha Inicio de Actividades"
-            placeholder="dd/mm/aaaa"
-            inputMode="numeric"
-            maxLength={10}
-            aria-invalid={fechaInicioRevisada && !!errorFecha}
-            error={fechaInicioRevisada ? errorFecha : undefined}
-            value={inicioActividades}
-            onChange={(e) => setInicioActividades(enmascararFechaInicioActividades(e.target.value))}
-            onBlur={() => setFechaInicioRevisada(true)}
-          />
-
-          {/* Entorno de Trabajo */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Entorno ARCA
-            </label>
-            <select
-              value={entorno}
-              onChange={(e) => setEntorno(e.target.value as EntornoAFIP)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 disabled:opacity-60 disabled:bg-gray-100 dark:disabled:bg-gray-900"
-            >
-              <option value="HOMOLOGACION">Homologación / Modo Pruebas (Recomendado para inicio)</option>
-              <option value="PRODUCCION">Producción (Comprobantes Fiscales Reales)</option>
-            </select>
-            {entorno === 'HOMOLOGACION' ? (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1 font-medium">
-                <span>⚠️</span> Modo Pruebas activo: Los comprobantes emitidos tienen fines de prueba y validación interna (sin validez fiscal ante ARCA).
-              </p>
-            ) : (
-              <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1 font-medium">
-                <span>🛡️</span> Modo Producción activo: Los comprobantes emitidos son oficiales y se rigen por la normativa RG 4892 de ARCA.
-              </p>
-            )}
-          </div>
-
-          {/* Último Comprobante */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Último Comprobante Emitido
-            </label>
-            <div className="px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm font-mono font-bold text-gray-700 dark:text-gray-300">
-              N° {String(config?.ultimo_nro_comprobante || 0).padStart(8, '0')}
-            </div>
-          </div>
+          <p className="leading-relaxed">
+            La plataforma opera con <strong>certificado SaaS delegado (<code className="font-mono">wsfe</code>)</strong>. No necesitás cargar archivos <code className="font-mono">.crt</code> ni claves privadas <code className="font-mono">.key</code> en esta pantalla: solo delegás el servicio <code className="font-mono">wsfe</code> en ARCA al CUIT de la plataforma y SuperAdmin habilita tu comercio tras validar tu ficha.
+          </p>
         </div>
 
-        {/* Automatización de Facturación */}
-        <div className="p-4 rounded-xl border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 space-y-3">
-          <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-            Reglas de Emisión en Caja
-          </h3>
-          <div className="space-y-2">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={facturarAutomatico}
-                onChange={(e) => setFacturarAutomatico(e.target.checked)}
-                className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-              />
-              <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                Tildar "Emitir Factura ARCA" automáticamente en cada venta
-              </span>
-            </label>
-
-            <div className="flex items-center gap-3 pt-1">
-              <span className="text-xs text-gray-600 dark:text-gray-400">
-                O facturar automáticamente cuando el monto de venta sea mayor o igual a:
-              </span>
-              <div className="w-36">
-                <input
-                  type="number"
-                  min={0}
-                  step={500}
-                  value={montoMinimoAuto || ''}
-                  onChange={(e) => setMontoMinimoAuto(parseFloat(e.target.value) || 0)}
-                  placeholder="$ 0"
-                  className="w-full px-2.5 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-                />
-              </div>
-            </div>
+        {/* Aviso de campos bloqueados cuando habilitado = true */}
+        {camposCriticosBloqueados && (
+          <div
+            role="note"
+            className="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200"
+          >
+            <strong>Campos fiscales bloqueados:</strong> Como tu ficha ya está habilitada en Producción, <strong>CUIT Emisor</strong>, <strong>Punto de Venta</strong> y <strong>Condición frente al IVA</strong> no pueden modificarse desde aquí. Si necesitás cambiarlos, contactá a Soporte / SuperAdmin. Podés seguir actualizando Razón Social, Domicilio Comercial, Ingresos Brutos e Inicio de Actividades.
           </div>
-        </div>
+        )}
 
-        {/* Botones de acción */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-2">
-            <Button type="submit" loading={guardando} disabled={cargando}>
-              Guardar configuración fiscal
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={handleProbarComprobante}
-              loading={generandoPrueba}
-              disabled={generandoPrueba || cargando}
-            >
-              Emitir comprobante de prueba
-            </Button>
-          </div>
-
+        {/* Guía rápida de delegación wsfe */}
+        <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/40 overflow-hidden">
           <button
             type="button"
             onClick={() => setMostrarGuia(!mostrarGuia)}
-            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100/70 dark:hover:bg-gray-800/60 transition-colors cursor-pointer"
           >
-            {mostrarGuia ? '▲ Ocultar guía de vinculación ARCA' : '▼ Ver instructivo paso a paso de ARCA'}
+            <span>¿Cómo habilitar Facturación Electrónica con delegación wsfe en ARCA?</span>
+            <span>{mostrarGuia ? 'Ocultar' : 'Ver pasos'}</span>
           </button>
+          {mostrarGuia && (
+            <div className="px-4 pb-3.5 pt-1 text-xs text-gray-600 dark:text-gray-300 space-y-1.5 border-t border-gray-200 dark:border-gray-700">
+              <p>1. Completá y guardá tu ficha fiscal en este formulario (CUIT Emisor, Punto de Venta electrónico, Condición IVA, Razón Social y Domicilio Comercial).</p>
+              <p>2. En el portal de ARCA (Administrador de Relaciones de Clave Fiscal), delegá el servicio <strong>Facturación Electrónica (wsfe)</strong> al CUIT del certificado SaaS de la plataforma.</p>
+              <p>3. Avisá a Soporte / SuperAdmin para que vincule la credencial delegada y active tu habilitación en Producción.</p>
+            </div>
+          )}
         </div>
-      </form>
 
-      {/* Guía Desplegable Paso a Paso */}
-      {mostrarGuia && (
-        <div className="p-4 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20 text-xs text-gray-700 dark:text-gray-300 space-y-3">
-          <h4 className="font-bold text-sm text-blue-900 dark:text-blue-200">
-            Guía rápida: Cómo configurar la Facturación Electrónica en ARCA
-          </h4>
-          <ol className="list-decimal pl-4 space-y-2 leading-relaxed">
-            <li>
-              <strong>Crear Punto de Venta Web Services:</strong> Ingresá en el portal de ARCA con tu CUIT y Clave Fiscal (Nivel 3). Entrá a <em>"Administración de Puntos de Venta y Domicilios"</em> y agregá un nuevo punto de venta (por ejemplo, el <strong>2</strong> o superior) seleccionando el tipo de sistema <strong>"Facturación Electrónica - Web Services"</strong>.
-            </li>
-            <li>
-              <strong>Delegación del Servicio WSFEv1:</strong> En <em>"Administrador de Relaciones de Clave Fiscal"</em>, asociá el servicio <strong>"Facturación Electrónica" (WSFEv1)</strong>.
-            </li>
-            <li>
-              <strong>Cargar datos en KioskoPOS:</strong> Ingresá el CUIT y el número de punto de venta creado aquí arriba. En modo <em>Homologación</em> podés probar la impresión y el código QR de inmediato sin enviar datos a ARCA. Al pasar a <em>Producción</em>, las ventas quedarán registradas formalmente.
-            </li>
-          </ol>
-          <p className="text-[11px] text-blue-800 dark:text-blue-300 italic pt-1">
-            Normativa de referencia: RG 4892 ARCA (Código QR obligatorio en comprobantes electrónicos emitidos en puntos de venta físicos o digitales).
-          </p>
-        </div>
-      )}
+        {/* Formulario de Ficha Fiscal */}
+        <form onSubmit={handleGuardar} className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* CUIT Emisor */}
+            <div>
+              <Input
+                ref={cuitInputRef}
+                aria-label="CUIT Emisor *"
+                label="CUIT Emisor *"
+                placeholder="Ej: 20-12345678-6 (11 dígitos)"
+                value={cuit}
+                onChange={(e) => setCuit(e.target.value)}
+                disabled={camposCriticosBloqueados || !esDuenoOperativo || !moduloDisponible}
+                required
+              />
+              {cuitValido === true && (
+                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
+                  CUIT válido (dígito verificador Módulo 11 correcto)
+                </p>
+              )}
+              {cuitValido === false && (
+                <p className="text-[11px] text-red-600 dark:text-red-400 mt-1 font-medium">
+                  CUIT inválido según dígito verificador Módulo 11 de ARCA
+                </p>
+              )}
+              {camposCriticosBloqueados && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1">
+                  Bloqueado por habilitación activa (solicitar cambio a Soporte / SuperAdmin).
+                </p>
+              )}
+            </div>
 
-      {/* Modal de Comprobante de Prueba */}
-      {ticketPrueba && (
-        <TicketReceiptModal
-          isOpen={!!ticketPrueba}
-          onClose={() => setTicketPrueba(null)}
-          ticket={ticketPrueba}
-        />
-      )}
+            {/* Punto de Venta */}
+            <div>
+              <Input
+                ref={puntoVentaInputRef}
+                aria-label="Punto de Venta *"
+                label="Punto de Venta *"
+                type="number"
+                min={1}
+                max={99998}
+                placeholder="Ej: 2"
+                value={puntoVenta}
+                onChange={(e) => setPuntoVenta(parseInt(e.target.value, 10) || 1)}
+                disabled={camposCriticosBloqueados || !esDuenoOperativo || !moduloDisponible}
+                required
+              />
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                {camposCriticosBloqueados
+                  ? 'Bloqueado por habilitación activa (solicitar cambio a Soporte / SuperAdmin).'
+                  : 'Punto de Venta RECE / Web Service dado de alta en ARCA (1 a 99998).'}
+              </p>
+            </div>
+
+            {/* Condición frente al IVA */}
+            <div>
+              <label
+                htmlFor="afip-condicion-iva"
+                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5"
+              >
+                Condición frente al IVA *
+              </label>
+              <select
+                id="afip-condicion-iva"
+                value={condicionIva}
+                onChange={(e) => setCondicionIva(e.target.value as CondicionIvaAFIP)}
+                disabled={camposCriticosBloqueados || !esDuenoOperativo || !moduloDisponible}
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <option value="MONOTRIBUTO">Responsable Monotributo (Factura C)</option>
+                <option value="RESPONSABLE_INSCRIPTO">IVA Responsable Inscripto (Factura A / B)</option>
+                <option value="EXENTO">IVA Sujeto Exento (Factura C)</option>
+              </select>
+              {camposCriticosBloqueados && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1">
+                  Bloqueada por habilitación activa (solicitar cambio a Soporte / SuperAdmin).
+                </p>
+              )}
+            </div>
+
+            {/* Razón Social */}
+            <Input
+              ref={razonSocialInputRef}
+              aria-label="Razón Social *"
+              label="Razón Social *"
+              placeholder="Ej: Pérez Juan Carlos / Mi Comercio SRL"
+              value={razonSocial}
+              onChange={(e) => setRazonSocial(e.target.value)}
+              disabled={!esDuenoOperativo || !moduloDisponible}
+              required
+            />
+
+            {/* Domicilio Comercial */}
+            <div className="md:col-span-2">
+              <Input
+                ref={domicilioInputRef}
+                aria-label="Domicilio Comercial *"
+                label="Domicilio Comercial *"
+                placeholder="Ej: Av. Rivadavia 1234, CABA"
+                value={domicilioComercial}
+                onChange={(e) => setDomicilioComercial(e.target.value)}
+                disabled={!esDuenoOperativo || !moduloDisponible}
+                required
+              />
+            </div>
+
+            {/* Ingresos Brutos */}
+            <Input
+              aria-label="Ingresos Brutos (opcional)"
+              label="Ingresos Brutos (opcional)"
+              placeholder="Ej: 901-123456-7 o Exento"
+              value={iibb}
+              onChange={(e) => setIibb(e.target.value)}
+              disabled={!esDuenoOperativo || !moduloDisponible}
+            />
+
+            {/* Fecha Inicio de Actividades */}
+            <Input
+              ref={fechaInicioInputRef}
+              aria-label="Fecha Inicio de Actividades"
+              label="Fecha Inicio de Actividades"
+              type="text"
+              inputMode="numeric"
+              placeholder="dd/mm/aaaa"
+              maxLength={10}
+              value={inicioActividades}
+              onChange={(e) => setInicioActividades(enmascararFechaInicioActividades(e.target.value))}
+              onBlur={() => setFechaInicioRevisada(true)}
+              error={fechaInicioRevisada ? errorFecha : undefined}
+              disabled={!esDuenoOperativo || !moduloDisponible}
+            />
+          </div>
+
+          <div className="pt-3 border-t border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              {config?.updated_at
+                ? `Última actualización registrada: ${new Date(config.updated_at).toLocaleString('es-AR')}`
+                : 'Sin ficha guardada todavía.'}
+            </p>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={guardando || !esDuenoOperativo || !moduloDisponible}
+            >
+              {guardando ? 'Guardando...' : 'Guardar configuración fiscal'}
+            </Button>
+          </div>
+        </form>
+      </div>
     </div>
   )
 }

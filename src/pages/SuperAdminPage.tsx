@@ -12,6 +12,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { supabase } from '../lib/supabase'
 import { ReportesSuperAdminTab } from '../components/admin/ReportesSuperAdminTab'
 import { AuditoriaSuperAdminTab } from '../components/admin/AuditoriaSuperAdminTab'
+import { FiscalProductionAdminTab } from '../components/admin/FiscalProductionAdminTab'
 import toast from 'react-hot-toast'
 
 export function SuperAdminPage() {
@@ -108,8 +109,8 @@ function SuperAdminComercialPage() {
   const [historialPagos, setHistorialPagos] = useState<PagoSuscripcion[]>([])
   const [cargandoHistorial, setCargandoHistorial] = useState(false)
 
-  // Navegación principal de pestañas (Kioscos vs Bandeja de Soporte vs Rendimientos vs Auditoría)
-  const [pestanaActiva, setPestanaActiva] = useState<'KIOSCOS' | 'SOPORTE' | 'REPORTES' | 'AUDITORIA'>('KIOSCOS')
+  // Navegación principal de pestañas (Kioscos vs Soporte vs Fiscal ARCA vs Rendimientos vs Auditoría)
+  const [pestanaActiva, setPestanaActiva] = useState<'KIOSCOS' | 'SOPORTE' | 'FISCAL' | 'REPORTES' | 'AUDITORIA'>('KIOSCOS')
 
   // Store de Soporte Centralizado
   const {
@@ -764,6 +765,26 @@ function SuperAdminComercialPage() {
               {tickets.length}
             </span>
           )}
+        </button>
+
+        <button
+          onClick={() => setPestanaActiva('FISCAL')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all relative ${
+            pestanaActiva === 'FISCAL'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+          }`}
+        >
+          <span>Gestión Fiscal ARCA</span>
+          <span
+            className={`text-xs px-2 py-0.5 rounded-full font-bold ${
+              pestanaActiva === 'FISCAL'
+                ? 'bg-white/20 text-white'
+                : 'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300'
+            }`}
+          >
+            Multi-Tenant
+          </span>
         </button>
 
         <button
@@ -1501,6 +1522,10 @@ function SuperAdminComercialPage() {
             )}
           </div>
         </div>
+      )}
+
+      {pestanaActiva === 'FISCAL' && (
+        <FiscalProductionAdminTab onAuditoriaActualizada={() => void cargarDatosAdmin()} />
       )}
 
       {pestanaActiva === 'REPORTES' && <ReportesSuperAdminTab />}
