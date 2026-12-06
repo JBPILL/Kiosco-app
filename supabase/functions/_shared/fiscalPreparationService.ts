@@ -45,7 +45,7 @@ export async function saveFiscalPreparation(deps:FiscalPreparationDependencies,t
  try{
   if(!uuid(operationId)||deps.readSecret('ARCA_HOMO_DATA_PREPARATION_ENABLED')!=='true')return fail()
   const actorAuthId=await actor(deps,token,sale),current=await context(deps,actorAuthId,sale)
-  const prepared=await prepareFiscalData(current,input)
+  const prepared=await prepareFiscalData(current,input,{rawThresholdArs:deps.readSecret('ARCA_CONSUMIDOR_FINAL_UMBRAL_ARS')})
   if(deps.readSecret('SUPABASE_URL')!=='https://acoyfwwmhaeruciyedri.supabase.co'
    ||deps.readSecret('ARCA_HOMO_BACKEND_ENABLED')!=='true'||deps.readSecret('ARCA_HOMO_DATA_PREPARATION_ENABLED')!=='true')return fail()
   const result=await deps.admin.rpc('guardar_datos_preparacion_homologacion',{

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../ui/Button'
 import type { FiscalIssuerCondition, FiscalPreparationContext, FiscalPreparationInput } from '../../../supabase/functions/_shared/fiscalPreparationContract'
 import { prepareFiscalData } from '../../../supabase/functions/_shared/fiscalPreparation'
+import { formatCentavosArs, resolveConsumidorFinalThresholdCentavos } from '../../../supabase/functions/_shared/fiscalConsumerThreshold'
 
 interface Props {
   disabled?: boolean
@@ -82,8 +83,15 @@ function PreparationBody({ context, onPrepare, disabled, submitLabel }: Props) {
           }),
         },
       }
-      try { await prepareFiscalData(context, input) }
-      catch { throw new PreparationInputError('Revisá el receptor, las fechas y el desglose fiscal. Los importes y el detalle deben coincidir con el total de la venta.') }
+      const rawThresholdArs = import.meta.env.VITE_KIOSKO_ARCA_CF_UMBRAL_ARS
+      try { await prepareFiscalData(context, input, { rawThresholdArs }) }
+      catch (prepErr) {
+        if (prepErr instanceof Error && prepErr.message === 'FISCAL_CONSUMIDOR_FINAL_REQUIERE_IDENTIFICACION') {
+          const umbral = formatCentavosArs(resolveConsumidorFinalThresholdCentavos(rawThresholdArs))
+          throw new PreparationInputError(`Para Consumidor Final desde ${umbral} es obligatorio identificar al receptor con DNI (96) o CUIT válido (80).`)
+        }
+        throw new PreparationInputError('Revisá el receptor, las fechas y el desglose fiscal. Los importes y el detalle deben coincidir con el total de la venta.')
+      }
       if (mounted.current) await onPrepare(input)
     } catch (cause) {
       // Sólo errores locales conocidos se muestran; el adaptador no debe filtrar respuestas privadas.
