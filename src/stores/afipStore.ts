@@ -3,6 +3,9 @@ import toast from 'react-hot-toast'
 import { useAuthStore } from './authStore'
 import { validarCUIT } from '../lib/cuitUtils'
 import { ERROR_FACTURACION_FUERA_DE_ALCANCE, kioskoPilotStrictScopeActivo } from '../lib/kioskPilotScope'
+import { emisionFiscalProduccionActiva } from '../lib/pilotExpansion'
+import { createFiscalProductionClient } from '../lib/fiscalProductionClient'
+import { parseExactArsToCentavos } from '../../supabase/functions/_shared/fiscalConsumerThreshold'
 import {
   esModuloFiscalProduccionActivo,
   fechaInicioADisplay,
@@ -248,7 +251,10 @@ export const useAFIPStore = create<AFIPState>((set, get) => ({
 
   // Retirado el flujo legacy (afip-wsfe 410 y CAE simulado 74...):
   // fail-closed estricto; nunca inventa CAE ni escribe afip_estado = 'SIMULADO'.
-  emitirFacturaVenta: async (_params) => {
+  // Cuando VITE_KIOSKO_ARCA_PRODUCCION_EMISION='true', delega al endpoint productivo
+  // de forma totalmente desacoplada de la venta comercial (un fallo o ENVIO_INCIERTO
+  // devuelve null sin bloquear ni revertir checkout-manual).
+  emitirFacturaVenta: async (params) => {
     if (kioskoPilotStrictScopeActivo()) {
       toast.error(ERROR_FACTURACION_FUERA_DE_ALCANCE)
       return null
@@ -260,9 +266,98 @@ export const useAFIPStore = create<AFIPState>((set, get) => ({
       return null
     }
 
-    toast.error(
-      'La emisión fiscal electrónica en Producción requiere la habilitación del backend ARCA Producción. No se emiten comprobantes simulados.',
-    )
-    return null
+    if (!emisionFiscalProduccionActiva()) {
+      toast.error(
+        'La emisión fiscal electrónica en Producción requiere activar el gate operativo ARCA Producción. No se emiten comprobantes simulados.',
+      )
+      return null
+    }
+
+    const { usuario, kiosco } = useAuthStore.getState()
+    const kioscoId = usuario?.kiosco_id || kiosco?.id
+    if (!usuario?.auth_user_id || !kioscoId) {
+      toast.error('Sesión fiscal no disponible para contactar a ARCA.')
+      return null
+    }
+
+    set({ facturando: true })
+    try {
+      const client = createFiscalProductionClient({
+        authId: usuario.auth_user_id,
+        kioskId: kioscoId,
+        saleId: params.ventaId,
+      })
+      const totalStr = Number(params.total).toFixed(2)
+      const tipoCmp: 1 | 6 | 11 = config.condicion_iva === 'RESPONSABLE_INSCRIPTO'
+        ? params.tipoDocCliente === 80 && params.tipoComprobante === 1
+          ? 1
+          : 6
+        : 11
+      const docTipo = (params.tipoDocCliente === 80 || params.tipoDocCliente === 96 ? params.tipoDocCliente : 99) as 80 | 96 | 99
+      const docNro = docTipo === 99 ? '0' : (params.nroDocCliente ?? '').replace(/\D/g, '')
+      const condReceptor = tipoCmp === 1 ? 1 : 5
+
+      const totalCents = parseExactArsToCentavos(totalStr)
+      const netoCents = tipoCmp === 11 ? totalCents : (totalCents * 100n + 60n) / 121n
+      const ivaCents = totalCents - netoCents
+      const fmt = (c: bigint) => `${(c / 100n).toString()}.${(c % 100n).toString().padStart(2, '0')}`
+      const now = new Date()
+      const fecha = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
+
+      const resultado = await client.emitirFactura(
+        {
+          tipoComprobante: tipoCmp,
+          concepto: 1,
+          tipoDocumento: docTipo,
+          numeroDocumento: docNro,
+          condicionIvaReceptor: condReceptor,
+          fecha,
+          importes: {
+            neto: fmt(netoCents),
+            iva: fmt(ivaCents),
+            noGravado: '0.00',
+            exento: '0.00',
+            tributos: '0.00',
+          },
+          iva: tipoCmp === 11 ? [] : [{ id: 5, base: fmt(netoCents), importe: fmt(ivaCents) }],
+          tributos: [],
+        },
+        totalStr,
+      )
+
+      if (resultado.estado !== 'AUTORIZADA' || !resultado.cae || !resultado.cae_vencimiento) {
+        toast('Venta registrada. El comprobante ARCA quedó pendiente de conciliación en Tickets Emitidos.', {
+          icon: '⚠️',
+        })
+        return null
+      }
+
+      const vtoIso = `${resultado.cae_vencimiento.slice(0, 4)}-${resultado.cae_vencimiento.slice(4, 6)}-${resultado.cae_vencimiento.slice(6, 8)}`
+      return {
+        cae: resultado.cae,
+        vto_cae: vtoIso,
+        tipo_comprobante: tipoCmp,
+        letra: tipoCmp === 1 ? 'A' : tipoCmp === 6 ? 'B' : 'C',
+        punto_venta: resultado.punto_venta,
+        nro_comprobante: resultado.numero,
+        cuit_emisor: config.cuit,
+        razon_social: config.razon_social,
+        condicion_iva: config.condicion_iva,
+        iibb: config.iibb,
+        inicio_actividades: config.inicio_actividades,
+        tipo_doc_cliente: docTipo,
+        nro_doc_cliente: docNro,
+        nombre_cliente: params.nombreCliente ?? null,
+        total: params.total,
+        fecha_emision: fecha,
+        qr_url: resultado.qr_url ?? '',
+        es_homologacion: false,
+      }
+    } catch {
+      toast.error('Venta confirmada; la emisión ARCA puede conciliarse o reintentarse desde Tickets Emitidos.')
+      return null
+    } finally {
+      set({ facturando: false })
+    }
   },
 }))

@@ -29,3 +29,13 @@ export function envioNotasCreditoHomologacionActivo(): boolean {
 export function conciliacionNotasCreditoHomologacionActiva(): boolean {
   return casosNotasCreditoHomologacionActivos() && import.meta.env.VITE_KIOSKO_ARCA_CONCILIACION_NC_HOMO === 'true'
 }
+
+/** Front-end gates for ARCA Production (closed by default; backend enforces its own ARCA_PROD_* secrets). */
+export function emisionFiscalProduccionActiva(): boolean {
+  return import.meta.env.VITE_KIOSKO_ARCA_PRODUCCION_EMISION === 'true'
+}
+
+export function notasCreditoFiscalProduccionActivas(): boolean {
+  return emisionFiscalProduccionActiva()
+    && import.meta.env.VITE_KIOSKO_ARCA_PRODUCCION_NC === 'true'
+}
