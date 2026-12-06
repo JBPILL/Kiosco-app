@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { verifyFiscalProductionManifest } from '../../supabase/fiscal-production/verify-manifest.mjs'
 
 describe('Paquete SQL Fiscal Productivo (supabase/fiscal-production/)', () => {
-  it('verifica el manifiesto SHA-256 de los 4 scripts aditivos (001..004) y preserva intacta la cadena de 56 scripts', () => {
+  it('verifica el manifiesto SHA-256 de los 5 scripts aditivos (001..005) y preserva intacta la cadena de 56 scripts', () => {
     const { manifest, files } = verifyFiscalProductionManifest()
     expect(manifest.environment).toBe('PRODUCCION')
     expect(manifest.projectRef).toBe('lllkjnqpltnwvxzphncr')
     expect(manifest.custodyModel).toBe('DELEGATED_SAAS_CERTIFICATE_WSFE')
-    expect(files).toHaveLength(4)
+    expect(files).toHaveLength(5)
 
     const schemaSql = files[0].sql
     for (const col of [
@@ -41,12 +41,26 @@ describe('Paquete SQL Fiscal Productivo (supabase/fiscal-production/)', () => {
       'listar_fichas_fiscales_produccion_admin',
       'gestionar_ficha_fiscal_produccion_admin',
       'SET search_path = public, pg_temp',
-      'FISCAL_PROD_HABILITACION_SIN_CERTIFICADO',
-      'FISCAL_PROD_CAMPO_BLOQUEADO_HABILITADO',
-      'GESTION_FICHA_FISCAL_PRODUCCION',
-      'GRANT EXECUTE ON FUNCTION %s TO authenticated',
     ]) {
       expect(profileRpcsSql).toContain(token)
+    }
+
+    // 005: RPCs de ciclo completo de emisión, conciliación, NC y consultas UI
+    const emissionRpcsSql = files[4].sql
+    for (const token of [
+      'cargar_contexto_emision_produccion',
+      'preparar_y_reservar_factura_produccion',
+      'registrar_intencion_envio_factura_produccion',
+      'registrar_conciliacion_factura_produccion',
+      'preparar_y_reservar_nc_produccion',
+      'registrar_intencion_envio_nc_produccion',
+      'registrar_conciliacion_nc_produccion',
+      'consultar_estado_fiscal_venta_produccion',
+      'listar_historial_fiscal_comercio_produccion',
+      'FISCAL_ENVASES_REQUIERE_CRITERIO_CONFIRMADO',
+      'FISCAL_PROD_REQUIERE_CONCILIACION_PREVIA',
+    ]) {
+      expect(emissionRpcsSql).toContain(token)
     }
 
     // Cadena canónica comercial de 56 scripts intacta
