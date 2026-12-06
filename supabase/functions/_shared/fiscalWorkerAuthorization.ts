@@ -1,8 +1,9 @@
 import type { FiscalRpc } from './fiscalPersistence.ts'
+import type { FiscalEnvironment } from './fiscalEnvironment.ts'
 
 export interface FiscalWorkerBinding {
   version: 1
-  entorno: 'HOMOLOGACION'
+  entorno: FiscalEnvironment
   servicio: 'wsfe'
   operacion_id: string
   kiosco_id: string
@@ -21,13 +22,17 @@ export interface FiscalAuthClient extends FiscalRpc {
 const denied = (): never => {throw new Error('FISCAL_CONSULTA_NO_AUTORIZADA')}
 const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 /** Forma privada del binding ya autorizado por SQL; no verifica un JWT. */
-export function validateFiscalWorkerBinding(input:unknown,operationId:string):Readonly<FiscalWorkerBinding> {
+export function validateFiscalWorkerBinding(
+  input:unknown,
+  operationId:string,
+  expectedEnvironment:FiscalEnvironment='HOMOLOGACION',
+):Readonly<FiscalWorkerBinding> {
   if(!uuid(operationId))return denied()
   if(!input||typeof input!=='object'||Array.isArray(input))return denied()
   const b=input as Record<string,unknown>
   const fields=['version','entorno','servicio','operacion_id','kiosco_id','usuario_id','cuit_emisor','punto_venta','credencial_id','certificado_sha256','revision']
   if(Object.keys(b).length!==fields.length||Object.keys(b).some(key=>!fields.includes(key))
-    ||b.version!==1||b.entorno!=='HOMOLOGACION'||b.servicio!=='wsfe'||b.operacion_id!==operationId
+    ||b.version!==1||b.entorno!==expectedEnvironment||b.servicio!=='wsfe'||b.operacion_id!==operationId
     ||!uuid(b.kiosco_id)||!uuid(b.usuario_id)||!uuid(b.credencial_id)
     ||typeof b.cuit_emisor!=='string'||!/^\d{11}$/.test(b.cuit_emisor)
     ||!Number.isSafeInteger(b.punto_venta)||Number(b.punto_venta)<1||Number(b.punto_venta)>99999

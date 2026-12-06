@@ -1,6 +1,8 @@
 import * as asn1js from 'asn1js'
 import { Certificate, ContentInfo, SignedData, EncapsulatedContentInfo, SignerInfo, IssuerAndSerialNumber, CryptoEngine } from 'pkijs'
 import { normalizeWsaaDnFields } from './fiscalWsaaDn.ts'
+import { assertFiscalIssuerCaMatchesEnvironment } from './fiscalEnvironment.ts'
+import type { FiscalEnvironment, FiscalProductionCaExpectation } from './fiscalEnvironment.ts'
 
 export interface PrivateFiscalSigner {
   credentialId:string; certificateDer:Uint8Array; privateKey:CryptoKey
@@ -15,10 +17,14 @@ export function buildWsaaTra(now:number,uniqueId:number):string {
   return `<?xml version="1.0" encoding="UTF-8"?><loginTicketRequest version="1.0"><header><uniqueId>${uniqueId}</uniqueId><generationTime>${generation}</generationTime><expirationTime>${expiration}</expirationTime></header><service>wsfe</service></loginTicketRequest>`
 }
 /** Sólo firma material ya provisionado por custodia privada. Huella pinneada
- * e issuer Test son gates locales; no equivalen a validar una cadena de ARCA. */
-export async function prepareWsaaRequest(material:PrivateFiscalSigner,expected:{credentialId:string;certificateSha256:string},
-  now=Date.now(),uniqueId=crypto.getRandomValues(new Uint32Array(1))[0]||1):Promise<PreparedWsaaRequest> {
+ * e issuer por entorno son gates locales; no equivalen a validar una cadena de ARCA. */
+export async function prepareWsaaRequest(
+  material:PrivateFiscalSigner,
+  expected:{credentialId:string;certificateSha256:string;environment?:FiscalEnvironment;caExpectation?:FiscalProductionCaExpectation},
+  now=Date.now(),uniqueId=crypto.getRandomValues(new Uint32Array(1))[0]||1,
+):Promise<PreparedWsaaRequest> {
   try {
+    const environment=expected.environment??'HOMOLOGACION'
     const bytes=new Uint8Array(material.certificateDer),key=material.privateKey
     if(material.credentialId!==expected.credentialId||bytes.length<16||bytes.length>65536
       ||!/^[0-9a-f]{64}$/.test(expected.certificateSha256)||key.type!=='private'||key.extractable||!key.usages.includes('sign')
@@ -32,7 +38,12 @@ export async function prepareWsaaRequest(material:PrivateFiscalSigner,expected:{
     const certificate=new Certificate({schema:parsed.result})
     if(certificate.notBefore.value.getTime()>now||certificate.notAfter.value.getTime()<=now)return invalid()
     const commonNames=certificate.issuer.typesAndValues.filter(a=>a.type==='2.5.4.3')
-    if(commonNames.length!==1||String(commonNames[0].value.valueBlock.value)!=='Computadores Test')return invalid()
+    if(commonNames.length!==1)return invalid()
+    const issuerCn=String(commonNames[0].value.valueBlock.value)
+    const issuerDnNormalized=expected.caExpectation?.expectedIssuerDn
+      ? normalizeWsaaDnFields(certificate.issuer.typesAndValues.map(a=>[a.type,String(a.value.valueBlock.value)] as const))
+      : undefined
+    assertFiscalIssuerCaMatchesEnvironment(environment,issuerCn,{issuerDnNormalized,caExpectation:expected.caExpectation})
     const destination=normalizeWsaaDnFields(certificate.subject.typesAndValues.map(a=>[a.type,String(a.value.valueBlock.value)] as const))
     const tra=new TextEncoder().encode(buildWsaaTra(now,uniqueId))
     const cms=new SignedData({encapContentInfo:new EncapsulatedContentInfo({eContentType:'1.2.840.113549.1.7.1',

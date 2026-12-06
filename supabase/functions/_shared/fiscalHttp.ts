@@ -30,6 +30,7 @@ import { createPrivateFiscalCustody, createPrivateFiscalTicketKeys } from './fis
 import type { FiscalSecretReader } from './fiscalPrivateCustody.ts'
 import { createWsaaTicketSource } from './fiscalWsaa.ts'
 import { FISCAL_STAGING_URL } from './fiscalSupabaseAdmin.ts'
+import { assertFiscalSupabaseUrlMatchesEnvironment, readFiscalFlag } from './fiscalEnvironment.ts'
 import { withFiscalDeadline } from './fiscalVoucherXml.ts'
 import { validateFiscalOwnerReview, validateFiscalOwnerApproval } from './fiscalOwnerReview.ts'
 import { loadFiscalPreparation, resolveFiscalSale, saveFiscalPreparation } from './fiscalPreparationService.ts'
@@ -225,7 +226,8 @@ export function createFiscalHttpHandler(deps:FiscalHttpDependencies):(request:Re
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers})
     if(request.method!=='POST')return json({codigo:'METODO_NO_PERMITIDO'},405)
     try {
-      if(deps.readSecret('SUPABASE_URL')!==FISCAL_STAGING_URL||deps.readSecret('ARCA_HOMO_BACKEND_ENABLED')!=='true')
+      try{assertFiscalSupabaseUrlMatchesEnvironment('HOMOLOGACION',deps.readSecret('SUPABASE_URL'))}catch{return json({codigo:'HOMOLOGACION_NO_HABILITADA'},503)}
+      if(!readFiscalFlag('HOMOLOGACION',deps.readSecret,'BACKEND_ENABLED'))
         return json({codigo:'HOMOLOGACION_NO_HABILITADA'},503)
       const auth=request.headers.get('authorization')
       if(!auth||auth.length>16400||!/^Bearer \S+$/i.test(auth))return json({codigo:'SESION_REQUERIDA'},401)

@@ -13,6 +13,8 @@ import type { FiscalCreditSendBinding } from './fiscalCreditSendSource.ts'
 import { withFiscalDeadline } from './fiscalVoucherXml.ts'
 import { validateFiscalCreditConsultBinding } from './fiscalCreditConsultSource.ts'
 import type { FiscalCreditConsultBinding } from './fiscalCreditConsultSource.ts'
+import { assertFiscalEnvironmentIsolation, assertFiscalSecretNameMatchesEnvironment, assertFiscalSupabaseUrlMatchesEnvironment, getFiscalEnvironmentProfile } from './fiscalEnvironment.ts'
+import type { FiscalEnvironment } from './fiscalEnvironment.ts'
 
 export type FiscalSecretReader=(name:string)=>string|undefined
 const invalid=():never=>{throw new Error('FISCAL_CUSTODIA_NO_DISPONIBLE')}
@@ -20,11 +22,12 @@ function id(value:unknown):string {
   if(typeof value!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))return invalid()
   return value.toLowerCase()
 }
-function staging(read:FiscalSecretReader):void {
-  const raw=read('SUPABASE_URL')
-  if(typeof raw!=='string'||raw!==raw.trim())return invalid()
-  const url=new URL(raw)
-  if(url.origin!=='https://acoyfwwmhaeruciyedri.supabase.co'||url.pathname!=='/'||url.search||url.hash||url.username||url.password)return invalid()
+function assertEnv(read:FiscalSecretReader,environment:FiscalEnvironment) {
+  if(environment==='HOMOLOGACION'){
+    assertFiscalSupabaseUrlMatchesEnvironment('HOMOLOGACION',read('SUPABASE_URL'))
+    return getFiscalEnvironmentProfile('HOMOLOGACION')
+  }
+  return assertFiscalEnvironmentIsolation(environment,read)
 }
 function required(read:FiscalSecretReader,name:string,max:number):string {
   const value=read(name)
@@ -60,11 +63,14 @@ function encryptedPkcs8(bytes:Uint8Array<ArrayBuffer>):PKCS8ShroudedKeyBag {
 /** Acepta PBES2/PBKDF2-HMAC-SHA256/AES256-CBC del preparador .NET existente,
  * con trabajo acotado. Validación de issuer/fechas y correspondencia de clave
  * se realiza después en prepareWsaaRequest, antes de cualquier llamada WSAA. */
-export function createPrivateFiscalCustody(read:FiscalSecretReader):PrivateFiscalCustody {
+export function createPrivateFiscalCustody(
+  read:FiscalSecretReader,
+  environment:FiscalEnvironment='HOMOLOGACION',
+):PrivateFiscalCustody {
   return async(binding,signal)=>{
     try {
-      if(binding.entorno!=='HOMOLOGACION'||binding.servicio!=='wsfe')return invalid()
-      return await loadPrivateSigner(read,binding.credencial_id,binding.certificado_sha256,binding.revision,signal)
+      if(binding.entorno!==environment||binding.servicio!=='wsfe')return invalid()
+      return await loadPrivateSigner(read,binding.credencial_id,binding.certificado_sha256,binding.revision,signal,environment)
     }catch{return invalid()}
   }
 }
@@ -73,7 +79,7 @@ export function createPrivateCreditFiscalCustody(read:FiscalSecretReader):Privat
   return async(input,signal)=>{
     try {
       const binding=validateFiscalCreditNumberBinding(structuredClone(input))
-      return await loadPrivateSigner(read,binding.credencial_id,binding.certificado_sha256,binding.revision_emisor,signal)
+      return await loadPrivateSigner(read,binding.credencial_id,binding.certificado_sha256,binding.revision_emisor,signal,'HOMOLOGACION')
     }catch{return invalid()}
   }
 }
@@ -98,19 +104,27 @@ function createGuardedCreditCustody<B extends {credencial_id:string;certificado_
       const binding=validate(input)
       await withFiscalDeadline(guard(binding,signal),signal)
       if(signal.aborted)return invalid()
-      const signer=await loadPrivateSigner(read,binding.credencial_id,binding.certificado_sha256,binding.revision_emisor,signal)
+      const signer=await loadPrivateSigner(read,binding.credencial_id,binding.certificado_sha256,binding.revision_emisor,signal,'HOMOLOGACION')
       await withFiscalDeadline(guard(binding,signal),signal)
       if(signal.aborted)return invalid()
       return signer
     }catch{return invalid()}
   }
 }
-async function loadPrivateSigner(read:FiscalSecretReader,credentialId:string,certificateSha:string,expectedRevision:number,signal:AbortSignal):Promise<PrivateFiscalSigner> {
+async function loadPrivateSigner(
+  read:FiscalSecretReader,
+  credentialId:string,
+  certificateSha:string,
+  expectedRevision:number,
+  signal:AbortSignal,
+  environment:FiscalEnvironment='HOMOLOGACION',
+):Promise<PrivateFiscalSigner> {
     let passwordBytes:Uint8Array<ArrayBuffer>|undefined,plain:Uint8Array<ArrayBuffer>|undefined
     try {
       if(signal.aborted)return invalid()
-      staging(read)
-      const credential=id(credentialId),prefix='ARCA_HOMO_CREDENTIAL_'+credential.replace(/-/g,'').toUpperCase()
+      const profile=assertEnv(read,environment)
+      const credential=id(credentialId),prefix=profile.secretPrefix+'CREDENTIAL_'+credential.replace(/-/g,'').toUpperCase()
+      assertFiscalSecretNameMatchesEnvironment(environment,prefix+'_REVISION')
       const revision=required(read,prefix+'_REVISION',10)
       if(!/^[1-9]\d{0,9}$/.test(revision)||Number(revision)!==expectedRevision)return invalid()
       const certificate=pem(required(read,prefix+'_CERT_PEM',100000),'CERTIFICATE')
@@ -135,19 +149,31 @@ async function loadPrivateSigner(read:FiscalSecretReader,credentialId:string,cer
 }
 /** Keyring privado para sobres TA. Conserva IDs antiguos mientras sus sobres
  * sean vigentes; una clave ausente no se sustituye por la activa. */
-export function createPrivateFiscalTicketKeys(read:FiscalSecretReader):FiscalTicketKeys {
+export function createPrivateFiscalTicketKeys(
+  read:FiscalSecretReader,
+  environment:FiscalEnvironment='HOMOLOGACION',
+):FiscalTicketKeys {
   async function load(keyId:string):Promise<CryptoKey> {
     let bytes:Uint8Array<ArrayBuffer>|undefined
     try {
-      staging(read)
-      const key=id(keyId),name='ARCA_HOMO_TA_KEY_'+key.replace(/-/g,'').toUpperCase()
+      const profile=assertEnv(read,environment)
+      const key=id(keyId),name=profile.secretPrefix+'TA_KEY_'+key.replace(/-/g,'').toUpperCase()
+      assertFiscalSecretNameMatchesEnvironment(environment,name)
       bytes=decodeBase64(required(read,name,44))
       if(bytes.length!==32)return invalid()
       return await crypto.subtle.importKey('raw',bytes,{name:'AES-GCM'},false,['encrypt','decrypt'])
     }catch{return invalid()}finally{bytes?.fill(0)}
   }
   return {
-    async active(){try{staging(read);const keyId=id(required(read,'ARCA_HOMO_TA_ACTIVE_KEY_ID',36));return {id:keyId,key:await load(keyId)}}catch{return invalid()}},
+    async active(){
+      try {
+        const profile=assertEnv(read,environment)
+        const activeName=profile.secretPrefix+'TA_ACTIVE_KEY_ID'
+        assertFiscalSecretNameMatchesEnvironment(environment,activeName)
+        const keyId=id(required(read,activeName,36))
+        return {id:keyId,key:await load(keyId)}
+      }catch{return invalid()}
+    },
     read:load,
   }
 }
