@@ -10,6 +10,9 @@ import { generarImagenQRAFIP } from './afipQR'
 import { generateCode128Bars } from './barcodeSvg'
 import { generarEnlaceWhatsApp, abrirEnlaceExternoSeguro } from './whatsappReport'
 import { getAnchoTicketGuardado, type AnchoPapelTicket } from './ticketPreferences'
+import { normalizePdfUnicodeText } from './pdfUnicodeText'
+import { validarTicketFiscalAutorizado } from './fiscalTicketValidator'
+import { formatAlicuotaIvaLabel } from '../../supabase/functions/_shared/fiscalCanonicalRepresentation'
 import toast from 'react-hot-toast'
 import type { TicketData } from '../components/pos/TicketReceiptModal'
 
@@ -43,6 +46,14 @@ export async function crearDocumentoPDFVenta(
   const es58 = ancho === '58mm'
   const pageWidth = es58 ? 58 : 80
   const margin = es58 ? 3.5 : 5.5
+  const fiscal = ticket.afip ? validarTicketFiscalAutorizado(ticket) : null
+  const safeText = (s: string) => {
+    try {
+      return normalizePdfUnicodeText(s)
+    } catch {
+      return s.replace(/[^\x20-\xFF]/g, '?')
+    }
+  }
 
   // Cálculo de altura dinámica considerando saltos de línea en descripciones
   let altoMm = es58 ? 145 : 155
@@ -61,7 +72,7 @@ export async function crearDocumentoPDFVenta(
   if (ticket.pagos && ticket.pagos.length > 1) altoMm += ticket.pagos.length * 4
   if (ticket.pagaCon !== undefined && ticket.pagaCon > 0) altoMm += 8
   if (ticket.notas) altoMm += 8
-  if (ticket.afip) altoMm += es58 ? 40 : 45 // Espacio para recuadro fiscal, CAE y QR
+  if (fiscal) altoMm += es58 ? 58 : 65 // Espacio para recuadro fiscal, receptor, CbteAsoc/IVA, CAE y QR
   altoMm += 18 // Espacio para código de barras y texto identificador
 
   const doc = new jsPDF({
@@ -82,76 +93,103 @@ export async function crearDocumentoPDFVenta(
     doc.line(margin, curY, pageWidth - margin, curY)
   }
 
-  // 1. Encabezado institucional o fiscal AFIP
-  if (ticket.afip) {
-    // Recuadro de Letra Fiscal (C, B o A)
+  // 1. Encabezado institucional o fiscal ARCA
+  if (fiscal && ticket.afip) {
+    if (fiscal.esHomologacion) {
+      doc.setFillColor(25, 35, 45)
+      doc.rect(margin, y - 2, pageWidth - margin * 2, 5.5, 'F')
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(es58 ? 6 : 6.8)
+      doc.setTextColor(255, 255, 255)
+      doc.text(safeText('HOMOLOGACIÓN - SIN VALIDEZ FISCAL'), pageWidth / 2, y + 1.8, { align: 'center' })
+      y += 6.5
+    }
+
+    // Recuadro de Letra Fiscal (C, B o A) + Código ARCA
     doc.setDrawColor(0, 0, 0)
     doc.setLineDashPattern([], 0)
     doc.rect(pageWidth / 2 - 4.5, y, 9, 8)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(11)
     doc.setTextColor(colorOscuro[0], colorOscuro[1], colorOscuro[2])
-    doc.text(ticket.afip.letra, pageWidth / 2, y + 5.8, { align: 'center' })
+    doc.text(fiscal.letra, pageWidth / 2, y + 5.8, { align: 'center' })
     y += 10.5
 
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(7.5)
-    const tituloComprobante = (ticket.afip.tipoComprobanteNombre || `Factura ${ticket.afip.letra}`).toUpperCase()
-    doc.text(tituloComprobante, pageWidth / 2, y, { align: 'center' })
+    doc.text(safeText(`${fiscal.denominacion.toUpperCase()} (COD. ${fiscal.codigoArca})`), pageWidth / 2, y, { align: 'center' })
     y += 3.5
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(6.8)
-    doc.text(`P.V.: ${String(ticket.afip.puntoVenta).padStart(4, '0')} - N°: ${String(ticket.afip.nroComprobante).padStart(8, '0')}`, pageWidth / 2, y, { align: 'center' })
+    doc.text(`P.V.: ${fiscal.puntoVentaStr} - N°: ${fiscal.nroComprobanteStr}`, pageWidth / 2, y, { align: 'center' })
     y += 4
 
-    // Datos del Comercio Emisor
+    // Datos del Comercio Emisor (desde ficha persistente)
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(10)
-    doc.text((ticket.kioscoNombre || 'COMERCIO').toUpperCase(), pageWidth / 2, y, { align: 'center' })
+    doc.setFontSize(9.5)
+    doc.text(safeText((ticket.afip.razonSocialEmisor || ticket.kioscoNombre || 'COMERCIO').toUpperCase()), pageWidth / 2, y, { align: 'center' })
     y += 4
 
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7)
+    doc.setFontSize(6.8)
     doc.setTextColor(colorGris[0], colorGris[1], colorGris[2])
-    if (ticket.kioscoDireccion) {
-      doc.text(ticket.kioscoDireccion, pageWidth / 2, y, { align: 'center' })
-      y += 3.2
+    const domEmisor = ticket.afip.domicilioComercialEmisor || ticket.kioscoDireccion
+    if (domEmisor) {
+      for (const l of doc.splitTextToSize(safeText(domEmisor), pageWidth - margin * 2) as string[]) {
+        doc.text(l, pageWidth / 2, y, { align: 'center' })
+        y += 3.1
+      }
     }
     if (ticket.kioscoTelefono) {
       doc.text(`Tel: ${ticket.kioscoTelefono}`, pageWidth / 2, y, { align: 'center' })
-      y += 3.2
+      y += 3.1
     }
 
-    doc.text(`CUIT: ${ticket.afip.cuitEmisor || '—'} | Cond. IVA: ${ticket.afip.condicionIva || 'Resp. Monotributo'}`, pageWidth / 2, y, { align: 'center' })
-    y += 3.2
+    doc.text(safeText(`CUIT: ${ticket.afip.cuitEmisor || '-'} | ${fiscal.condicionEmisorLabel}`), pageWidth / 2, y, { align: 'center' })
+    y += 3.1
     if (ticket.afip.iibb) {
-      doc.text(`Ing. Brutos: ${ticket.afip.iibb}`, pageWidth / 2, y, { align: 'center' })
-      y += 3.2
+      doc.text(safeText(`Ing. Brutos: ${ticket.afip.iibb}`), pageWidth / 2, y, { align: 'center' })
+      y += 3.1
+    }
+    if (ticket.afip.inicioActividades) {
+      doc.text(safeText(`Ini. Act.: ${ticket.afip.inicioActividades}`), pageWidth / 2, y, { align: 'center' })
+      y += 3.1
     }
 
     dibujarSeparador(y)
     y += 3.8
 
-    // Datos del Receptor
+    // Datos reales del Receptor (nunca hardcodeado a 'A CONSUMIDOR FINAL')
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7)
+    doc.setFontSize(6.8)
     doc.setTextColor(colorOscuro[0], colorOscuro[1], colorOscuro[2])
-    doc.text('A CONSUMIDOR FINAL', margin, y)
+    doc.text(safeText(`Cond. IVA Rec.: ${fiscal.condicionReceptorLabel}`), margin, y)
     y += 3.2
 
     doc.setFont('helvetica', 'normal')
-    if (ticket.afip.nroDocCliente && ticket.afip.nroDocCliente !== '0') {
-      const tipoDoc = ticket.afip.tipoDocCliente === 80 ? 'CUIT' : ticket.afip.tipoDocCliente === 96 ? 'DNI' : 'Doc'
-      doc.text(`${tipoDoc}: ${ticket.afip.nroDocCliente}`, margin, y)
-      y += 3.2
-    }
-    if (ticket.clienteNombre) {
-      doc.text(`Cliente: ${ticket.clienteNombre}`, margin, y)
+    doc.text(safeText(fiscal.documentoReceptorLabel), margin, y)
+    y += 3.2
+    const nombreRec = ticket.afip.receptorNombre || ticket.clienteNombre
+    if (nombreRec) {
+      doc.text(safeText(`Receptor: ${nombreRec}`), margin, y)
       y += 3.2
     }
     doc.text(`Fecha: ${formatFecha(ticket.fecha)}`, margin, y)
     y += 3.5
+
+    if (fiscal.cbteAsocTexto) {
+      dibujarSeparador(y)
+      y += 3.4
+      doc.setFont('helvetica', 'bold')
+      doc.text('Cbte. Asociado:', margin, y)
+      y += 3
+      doc.setFont('helvetica', 'normal')
+      for (const l of doc.splitTextToSize(safeText(fiscal.cbteAsocTexto), pageWidth - margin * 2) as string[]) {
+        doc.text(l, margin, y)
+        y += 3
+      }
+    }
 
   } else {
     // Ticket no fiscal tradicional
@@ -243,7 +281,25 @@ export async function crearDocumentoPDFVenta(
   dibujarSeparador(y)
   y += 4
 
-  // 3. Subtotal, Ajustes y Total General
+  // 3. Discriminación IVA (en clase A), Subtotal, Ajustes y Total General
+  if (fiscal && fiscal.discriminaIva && ticket.afip?.importesFiscales) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(6.8)
+    doc.text('Neto Gravado:', margin, y)
+    doc.text(`$ ${ticket.afip.importesFiscales.neto.replace('.', ',')}`, xRight, y, { align: 'right' })
+    y += 3.2
+    if (ticket.afip.ivaDetalle && ticket.afip.ivaDetalle.length > 0) {
+      for (const alic of ticket.afip.ivaDetalle) {
+        doc.text(`${safeText(formatAlicuotaIvaLabel(alic.id, alic.descripcion))}:`, margin, y)
+        doc.text(`$ ${alic.importe.replace('.', ',')}`, xRight, y, { align: 'right' })
+        y += 3.2
+      }
+    } else {
+      doc.text('IVA Total:', margin, y)
+      doc.text(`$ ${ticket.afip.importesFiscales.iva.replace('.', ',')}`, xRight, y, { align: 'right' })
+      y += 3.2
+    }
+  }
   if (ticket.ajuste) {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.2)
@@ -305,33 +361,38 @@ export async function crearDocumentoPDFVenta(
     doc.setFontSize(7.2)
   }
 
-  // 5. Bloque AFIP (QR y CAE) si corresponde
-  if (ticket.afip) {
+  // 5. Bloque ARCA (QR y CAE) si corresponde
+  if (fiscal && ticket.afip) {
     dibujarSeparador(y)
     y += 3
 
-    if (ticket.afip.qrUrl) {
+    if (fiscal.qrUrl) {
       try {
-        const qrDataUrl = await generarImagenQRAFIP(ticket.afip.qrUrl, 160)
+        const qrDataUrl = await generarImagenQRAFIP(fiscal.qrUrl, 220)
         if (qrDataUrl) {
-          const qrSize = es58 ? 18 : 22
+          const qrSize = es58 ? 24 : 28
           doc.addImage(qrDataUrl, 'PNG', pageWidth / 2 - qrSize / 2, y, qrSize, qrSize)
           y += qrSize + 2
         }
       } catch (err) {
-        console.warn('No se pudo incrustar QR AFIP en el PDF:', err)
+        console.warn('No se pudo incrustar QR ARCA en el PDF:', err)
       }
     }
 
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(es58 ? 6.5 : 7)
-    doc.text(`CAE: ${ticket.afip.cae}  |  Vto. CAE: ${ticket.afip.vtoCae}`, pageWidth / 2, y, { align: 'center' })
+    doc.text(`CAE: ${fiscal.cae}  |  Vto. CAE: ${fiscal.vtoCaeFormateado}`, pageWidth / 2, y, { align: 'center' })
     y += 3.2
 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(es58 ? 5.5 : 6)
     doc.setTextColor(colorGris[0], colorGris[1], colorGris[2])
-    doc.text('Comprobante Autorizado por AFIP/ARCA (RG 4892)', pageWidth / 2, y, { align: 'center' })
+    doc.text(
+      safeText(fiscal.esHomologacion ? 'HOMOLOGACIÓN - SIN VALIDEZ FISCAL' : 'Comprobante Autorizado por ARCA (RG 4892)'),
+      pageWidth / 2,
+      y,
+      { align: 'center' },
+    )
     y += 3.5
   }
 

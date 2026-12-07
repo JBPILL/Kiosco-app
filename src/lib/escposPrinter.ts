@@ -3,11 +3,15 @@
  * Permite enviar comandos binarios ESC/POS directamente a impresoras térmicas USB/COM
  * (Epson, Hasar, Xprinter, 3nStar, etc.) mediante la API Web Serial sin pasar
  * por el diálogo nativo de impresión del navegador.
+ * Incluye generación nativa de QR Modelo 2 (`GS ( k`, funciones 165, 167, 169, 180, 181)
+ * para la URL oficial de validación de ARCA y soporte fiscal completo (Facturas A/B/C y NC A/B/C).
  */
 
 import type { TicketData } from '../components/pos/TicketReceiptModal'
+import { validarTicketFiscalAutorizado } from './fiscalTicketValidator'
 import type { DatosCierreCaja } from '../components/pos/TicketCierreCajaModal'
 import { formatPrecio, formatNumero, formatFecha, formatearPromoTicket } from './utils'
+import { formatAlicuotaIvaLabel, formatFiscalDateAr } from '../../supabase/functions/_shared/fiscalCanonicalRepresentation'
 
 // Comandos ESC/POS estándar
 const ESC = 0x1b
@@ -32,13 +36,54 @@ function generarComandoBarcodeEscPos(texto: string): number[] {
   const limpio = texto.trim().replace(/[^\x20-\x7E]/g, '')
   if (!limpio) return []
   const textBytes = Array.from(new TextEncoder().encode(limpio))
-  const data = [0x7B, 0x42, ...textBytes]
+  const data = [0x7b, 0x42, ...textBytes]
   return [
-    GS, 0x68, 50,       // GS h 50: Altura de código de barras
-    GS, 0x77, 2,        // GS w 2: Ancho de barras
-    GS, 0x48, 2,        // GS H 2: Caracteres HRI legibles debajo
-    GS, 0x66, 0,        // GS f 0: Fuente HRI
-    GS, 0x6B, 73, data.length, ...data, // GS k 73: Code 128
+    GS, 0x68, 50, // GS h 50: Altura de código de barras
+    GS, 0x77, 2, // GS w 2: Ancho de barras
+    GS, 0x48, 2, // GS H 2: Caracteres HRI legibles debajo
+    GS, 0x66, 0, // GS f 0: Fuente HRI
+    GS, 0x6b, 73, data.length, ...data, // GS k 73: Code 128
+  ]
+}
+
+/**
+ * Genera los comandos binarios nativos ESC/POS para Código QR Modelo 2 (`GS ( k` = `0x1D 0x28 0x6B`)
+ * implementando las funciones estándar:
+ *   - Función 165 (`0x31 0x41`): Seleccionar Modelo 2 (`n1 = 50 = 0x32`, `n2 = 0`)
+ *   - Función 167 (`0x31 0x43`): Tamaño de módulo parametrizado (`4` dots en 58mm / 32 cols; `5` dots en 80mm / 48 cols)
+ *   - Función 169 (`0x31 0x45`): Nivel de corrección de errores M (`49 = 0x31`)
+ *   - Función 180 (`0x31 0x50`): Almacenar datos en el área de símbolos (`m = 48 = 0x30`)
+ *   - Función 181 (`0x31 0x51`): Imprimir símbolo QR almacenado (`m = 48 = 0x30`)
+ */
+export function generarComandoQrEscPos(
+  qrUrl: string,
+  anchoPapel: '58mm' | '80mm' = '58mm',
+): number[] {
+  const limpio = qrUrl.trim()
+  if (!limpio || !/^https:\/\/www\.(arca|afip)\.gob\.ar\/fe\/qr\/\?p=/i.test(limpio)) {
+    throw new Error('FISCAL_ESCPOS_QR_URL_INVALIDA')
+  }
+  const urlBytes = Array.from(new TextEncoder().encode(limpio))
+  const storeLen = urlBytes.length + 3
+  if (storeLen > 7092) {
+    throw new Error('FISCAL_ESCPOS_QR_DEMASIADO_EXTENSO')
+  }
+  const pL = storeLen & 0xff
+  const pH = (storeLen >> 8) & 0xff
+  const moduleSize = anchoPapel === '80mm' ? 5 : 4
+
+  return [
+    ...CMD_ALIGN_CENTER,
+    // Función 165: Seleccionar QR Modelo 2 (cn=49, fn=65, n1=50, n2=0)
+    GS, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00,
+    // Función 167: Tamaño de módulo (cn=49, fn=67, n=moduleSize)
+    GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, moduleSize,
+    // Función 169: Nivel de corrección M (cn=49, fn=69, n=49)
+    GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31,
+    // Función 180: Almacenar datos (cn=49, fn=80, m=48, d1..dk)
+    GS, 0x28, 0x6b, pL, pH, 0x31, 0x50, 0x30, ...urlBytes,
+    // Función 181: Imprimir QR almacenado (cn=49, fn=81, m=48)
+    GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30,
   ]
 }
 
@@ -54,6 +99,11 @@ function normalizarTexto(texto: string): string {
     .replace(/ñ/g, 'n')
     .replace(/Ñ/g, 'N')
     .replace(/°/g, 'o')
+    .replace(/ª/g, 'a')
+    .replace(/º/g, 'o')
+    .replace(/[“”«»]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[–—−]/g, '-')
     .replace(/[$]/g, '$')
     .replace(/[^\x20-\x7E\n\r]/g, '')
 }
@@ -66,7 +116,7 @@ function formatearLineaDosColumnas(izq: string, der: string, anchoTotal: number)
   const izqLimpio = normalizarTexto(izq)
   const espacioDisponible = anchoTotal - derLimpio.length
   if (espacioDisponible <= 0) {
-    return (izqLimpio.slice(0, anchoTotal - derLimpio.length - 1) + ' ' + derLimpio).slice(0, anchoTotal)
+    return (izqLimpio.slice(0, Math.max(0, anchoTotal - derLimpio.length - 1)) + ' ' + derLimpio).slice(0, anchoTotal)
   }
   const izqAjustado = izqLimpio.slice(0, espacioDisponible)
   const padding = ' '.repeat(Math.max(0, espacioDisponible - izqAjustado.length))
@@ -87,21 +137,21 @@ function formatearMontoFijo(monto: number, ancho: number = 9): string {
  * Divide un texto en líneas respetando palabras para que no se corten
  */
 function dividirTextoEnLineas(texto: string, maxAncho: number): string[] {
-  const palabras = texto.split(' ')
+  const palabras = normalizarTexto(texto).split(' ')
   const lineas: string[] = []
   let lineaActual = ''
   for (const p of palabras) {
     if (!lineaActual) {
-      lineaActual = p
+      lineaActual = p.slice(0, maxAncho)
     } else if (lineaActual.length + 1 + p.length <= maxAncho) {
       lineaActual += ' ' + p
     } else {
       lineas.push(lineaActual)
-      lineaActual = p
+      lineaActual = p.slice(0, maxAncho)
     }
   }
   if (lineaActual) lineas.push(lineaActual)
-  return lineas.length > 0 ? lineas : [texto.slice(0, maxAncho)]
+  return lineas.length > 0 ? lineas : [normalizarTexto(texto).slice(0, maxAncho)]
 }
 
 /**
@@ -112,12 +162,17 @@ export function isWebSerialSupported(): boolean {
 }
 
 /**
- * Construye el buffer binario Uint8Array con las instrucciones ESC/POS del ticket
+ * Construye el buffer binario Uint8Array con las instrucciones ESC/POS del ticket.
+ * Ancho parametrizable: `58mm` (32 columnas) y `80mm` (48 columnas).
+ * Valida fail-closed si se informa `ticket.afip` (exigiendo CAE real, vencimiento, numeración y CbteAsoc en NC).
  */
 export function construirBufferEscPos(ticket: TicketData, anchoPapel: '58mm' | '80mm' = '58mm'): Uint8Array {
-  const anchoCols = anchoPapel === '80mm' ? 42 : 32
+  const anchoCols = anchoPapel === '80mm' ? 48 : 32
   const encoder = new TextEncoder()
   const bytes: number[] = []
+
+  // Validación fail-closed antes de emitir bytes si el ticket declara bloque fiscal
+  const fiscal = ticket.afip ? validarTicketFiscalAutorizado(ticket) : null
 
   const appendBytes = (arr: number[]) => {
     bytes.push(...arr)
@@ -135,40 +190,101 @@ export function construirBufferEscPos(ticket: TicketData, anchoPapel: '58mm' | '
   // 1. Inicializar impresora
   appendBytes(CMD_INIT)
 
-  // 2. Encabezado de comercio (Centrado)
+  // 2. Encabezado de comercio o encabezado fiscal ARCA
   appendBytes(CMD_ALIGN_CENTER)
-  appendBytes(CMD_DOUBLE_SIZE)
-  appendBytes(CMD_BOLD_ON)
-  appendTexto(ticket.kioscoNombre || 'KIOSKO')
-  appendBytes(CMD_NORMAL_SIZE)
-  appendBytes(CMD_BOLD_OFF)
 
-  if (ticket.kioscoDireccion) {
-    appendTexto(ticket.kioscoDireccion)
-  }
-  if (ticket.kioscoTelefono) {
-    appendTexto(`Tel: ${ticket.kioscoTelefono}`)
-  }
+  if (fiscal && ticket.afip) {
+    if (fiscal.esHomologacion) {
+      appendBytes(CMD_BOLD_ON)
+      appendTexto('HOMOLOGACION - SIN VALIDEZ FISCAL')
+      appendBytes(CMD_BOLD_OFF)
+      appendTexto(separador)
+    }
 
-  // Si tiene datos AFIP
-  if (ticket.afip) {
     appendBytes(CMD_BOLD_ON)
-    appendTexto(`FACTURA ${ticket.afip.letra} N ${String(ticket.afip.puntoVenta).padStart(4, '0')}-${String(ticket.afip.nroComprobante).padStart(8, '0')}`)
+    appendTexto(`[ ${fiscal.letra} ] ${fiscal.denominacion.toUpperCase()} (COD. ${fiscal.codigoArca})`)
+    appendTexto(`P.V.: ${fiscal.puntoVentaStr} - Nro: ${fiscal.nroComprobanteStr}`)
     appendBytes(CMD_BOLD_OFF)
+
+    appendBytes(CMD_DOUBLE_SIZE)
+    appendBytes(CMD_BOLD_ON)
+    appendTexto(ticket.afip.razonSocialEmisor || ticket.kioscoNombre || 'COMERCIO')
+    appendBytes(CMD_NORMAL_SIZE)
+    appendBytes(CMD_BOLD_OFF)
+
+    const domEmisor = ticket.afip.domicilioComercialEmisor || ticket.kioscoDireccion
+    if (domEmisor) {
+      dividirTextoEnLineas(domEmisor, anchoCols).forEach((l) => appendTexto(l))
+    }
+    if (ticket.kioscoTelefono) {
+      appendTexto(`Tel: ${ticket.kioscoTelefono}`)
+    }
+
+    appendBytes(CMD_ALIGN_LEFT)
+    appendTexto(separador)
+    appendTexto(`Fecha: ${ticket.fecha ? new Date(ticket.fecha).toLocaleString('es-AR') : new Date().toLocaleString('es-AR')}`)
     if (ticket.afip.cuitEmisor) {
       appendTexto(`CUIT: ${ticket.afip.cuitEmisor}`)
     }
+    appendTexto(`Cond. IVA: ${fiscal.condicionEmisorLabel}`)
+    if (ticket.afip.iibb) {
+      appendTexto(`Ing. Brutos: ${ticket.afip.iibb}`)
+    }
+    if (ticket.afip.inicioActividades) {
+      const iniStr = /^\d{8}$|^\d{4}-\d{2}-\d{2}$/.test(ticket.afip.inicioActividades)
+        ? formatFiscalDateAr(ticket.afip.inicioActividades)
+        : ticket.afip.inicioActividades
+      appendTexto(`Ini. Act.: ${iniStr}`)
+    }
+
+    // Datos reales del Receptor (nunca hardcodeado a 'A CONSUMIDOR FINAL')
+    appendTexto(separador)
+    appendBytes(CMD_BOLD_ON)
+    dividirTextoEnLineas(`Cond. IVA Rec.: ${fiscal.condicionReceptorLabel}`, anchoCols).forEach((l) => appendTexto(l))
+    appendBytes(CMD_BOLD_OFF)
+    appendTexto(fiscal.documentoReceptorLabel)
+    const nombreRec = ticket.afip.receptorNombre || ticket.clienteNombre
+    if (nombreRec) {
+      dividirTextoEnLineas(`Receptor: ${nombreRec}`, anchoCols).forEach((l) => appendTexto(l))
+    }
+    if (ticket.afip.receptorDomicilio) {
+      dividirTextoEnLineas(`Dom. Rec.: ${ticket.afip.receptorDomicilio}`, anchoCols).forEach((l) => appendTexto(l))
+    }
+
+    // Comprobante Asociado obligatorio en Notas de Crédito (3, 8, 13)
+    if (fiscal.cbteAsocTexto) {
+      appendTexto(separador)
+      appendBytes(CMD_BOLD_ON)
+      appendTexto('CBTE. ASOCIADO:')
+      appendBytes(CMD_BOLD_OFF)
+      dividirTextoEnLineas(fiscal.cbteAsocTexto, anchoCols).forEach((l) => appendTexto(l))
+      if (ticket.afip.motivoNc) {
+        dividirTextoEnLineas(`Motivo: ${ticket.afip.motivoNc}`, anchoCols).forEach((l) => appendTexto(l))
+      }
+    }
   } else {
+    appendBytes(CMD_DOUBLE_SIZE)
+    appendBytes(CMD_BOLD_ON)
+    appendTexto(ticket.kioscoNombre || 'KIOSKO')
+    appendBytes(CMD_NORMAL_SIZE)
+    appendBytes(CMD_BOLD_OFF)
+
+    if (ticket.kioscoDireccion) {
+      appendTexto(ticket.kioscoDireccion)
+    }
+    if (ticket.kioscoTelefono) {
+      appendTexto(`Tel: ${ticket.kioscoTelefono}`)
+    }
+
     appendTexto(`Ticket #${ticket.ventaId.slice(0, 8).toUpperCase()}`)
-  }
+    appendTexto(`Fecha: ${ticket.fecha ? new Date(ticket.fecha).toLocaleString('es-AR') : new Date().toLocaleString('es-AR')}`)
 
-  appendTexto(`Fecha: ${ticket.fecha ? new Date(ticket.fecha).toLocaleString('es-AR') : new Date().toLocaleString('es-AR')}`)
-
-  if (ticket.cajeroNombre) {
-    appendTexto(`Atendido por: ${ticket.cajeroNombre}`)
-  }
-  if (ticket.clienteNombre) {
-    appendTexto(`Cliente: ${ticket.clienteNombre}`)
+    if (ticket.cajeroNombre) {
+      appendTexto(`Atendido por: ${ticket.cajeroNombre}`)
+    }
+    if (ticket.clienteNombre) {
+      appendTexto(`Cliente: ${ticket.clienteNombre}`)
+    }
   }
 
   // 3. Detalle de Items
@@ -184,11 +300,13 @@ export function construirBufferEscPos(ticket: TicketData, anchoPapel: '58mm' | '
   ticket.items.forEach((it) => {
     const montoFijo = formatearMontoFijo(it.subtotal, colMontoAncho)
     dividirTextoEnLineas(it.descripcion.toUpperCase(), anchoCols).forEach((linea) => appendTexto(linea))
-    appendTexto(formatearLineaDosColumnas(
-      `${it.cantidad} x $ ${formatNumero(it.precioUnitario)}`,
-      montoFijo,
-      anchoCols,
-    ))
+    appendTexto(
+      formatearLineaDosColumnas(
+        `${it.cantidad} x $ ${formatNumero(it.precioUnitario)}`,
+        montoFijo,
+        anchoCols,
+      ),
+    )
 
     if (it.promoNombre) {
       appendTexto(`PROMO: ${formatearPromoTicket(it.promoNombre)}`)
@@ -197,12 +315,58 @@ export function construirBufferEscPos(ticket: TicketData, anchoPapel: '58mm' | '
 
   appendTexto(separador)
 
-  // 4. Totales y Pagos
+  // 4. Discriminación de IVA (en Factura A = 1 y Nota de Crédito A = 3), Ajustes y Totales
+  if (fiscal && fiscal.discriminaIva && ticket.afip?.importesFiscales) {
+    appendBytes(CMD_ALIGN_LEFT)
+    appendTexto(
+      formatearLineaDosColumnas(
+        'Neto Gravado:',
+        `$ ${ticket.afip.importesFiscales.neto.replace('.', ',')}`,
+        anchoCols,
+      ),
+    )
+    if (ticket.afip.ivaDetalle && ticket.afip.ivaDetalle.length > 0) {
+      for (const alic of ticket.afip.ivaDetalle) {
+        appendTexto(
+          formatearLineaDosColumnas(
+            `${formatAlicuotaIvaLabel(alic.id, alic.descripcion)}:`,
+            `$ ${alic.importe.replace('.', ',')}`,
+            anchoCols,
+          ),
+        )
+      }
+    } else {
+      appendTexto(
+        formatearLineaDosColumnas(
+          'IVA Total:',
+          `$ ${ticket.afip.importesFiscales.iva.replace('.', ',')}`,
+          anchoCols,
+        ),
+      )
+    }
+    if (ticket.afip.importesFiscales.tributos && ticket.afip.importesFiscales.tributos !== '0.00') {
+      appendTexto(
+        formatearLineaDosColumnas(
+          'Otros Tributos:',
+          `$ ${ticket.afip.importesFiscales.tributos.replace('.', ',')}`,
+          anchoCols,
+        ),
+      )
+    }
+    appendTexto(separador)
+  }
+
   appendBytes(CMD_ALIGN_RIGHT)
   if (ticket.ajuste) {
     appendTexto(formatearLineaDosColumnas('Subtotal:', formatearMontoFijo(ticket.subtotal, colMontoAncho), anchoCols))
     const signo = ticket.ajuste.esDescuento ? '-' : '+'
-    appendTexto(formatearLineaDosColumnas(`${ticket.ajuste.descripcion}:`, `${signo}${formatearMontoFijo(Math.abs(ticket.ajuste.monto), colMontoAncho - 1)}`, anchoCols))
+    appendTexto(
+      formatearLineaDosColumnas(
+        `${ticket.ajuste.descripcion}:`,
+        `${signo}${formatearMontoFijo(Math.abs(ticket.ajuste.monto), colMontoAncho - 1)}`,
+        anchoCols,
+      ),
+    )
   }
 
   appendBytes(CMD_BOLD_ON)
@@ -218,16 +382,24 @@ export function construirBufferEscPos(ticket: TicketData, anchoPapel: '58mm' | '
     appendTexto(formatearLineaDosColumnas('Vuelto:', formatearMontoFijo(ticket.vuelto || 0, colMontoAncho), anchoCols))
   }
 
-  // 5. Datos fiscales AFIP
-  if (ticket.afip) {
+  // 5. Bloque de Autorización ARCA + Código QR nativo ESC/POS Modelo 2 (`GS ( k`)
+  if (fiscal && ticket.afip) {
     appendTexto(separador)
     appendBytes(CMD_ALIGN_CENTER)
-    appendTexto(`CAE: ${ticket.afip.cae}`)
-    appendTexto(`Vto. CAE: ${ticket.afip.vtoCae}`)
-    appendTexto('Comprobante Autorizado por AFIP')
+    appendBytes(generarComandoQrEscPos(fiscal.qrUrl, anchoPapel))
+    appendTexto('')
+    appendBytes(CMD_BOLD_ON)
+    appendTexto(`CAE: ${fiscal.cae}`)
+    appendBytes(CMD_BOLD_OFF)
+    appendTexto(`Vto. CAE: ${fiscal.vtoCaeFormateado}`)
+    appendTexto(
+      fiscal.esHomologacion
+        ? 'HOMOLOGACION - SIN VALIDEZ FISCAL'
+        : 'Comprobante Autorizado por ARCA',
+    )
   }
 
-  // 6. Pie de página y código de barras
+  // 6. Pie de página y código de barras interno
   appendTexto(separador)
   appendBytes(CMD_ALIGN_CENTER)
 
@@ -239,6 +411,9 @@ export function construirBufferEscPos(ticket: TicketData, anchoPapel: '58mm' | '
     appendTexto(ticket.notas)
   }
   appendTexto('¡Muchas gracias por su compra!')
+  if (!fiscal) {
+    appendTexto('Comprobante no valido como factura')
+  }
 
   // 7. Corte de papel y fin
   appendBytes(CMD_FEED_AND_CUT)
@@ -249,28 +424,45 @@ export function construirBufferEscPos(ticket: TicketData, anchoPapel: '58mm' | '
 /**
  * Obtiene un puerto serie disponible: reutiliza uno previamente autorizado
  * mediante getPorts() o solicita uno nuevo mediante requestPort() si no hay ninguno.
- * (BUG-23: Evita diálogos modales repetitivos al imprimir tickets sucesivos).
  */
 async function obtenerPuertoSerial(): Promise<SerialPortLike> {
-  const serial = (navigator as any).serial
+  const serial = (navigator as unknown as { serial?: SerialApiLike }).serial
+  if (!serial) {
+    throw new Error('Web Serial no es compatible con este navegador.')
+  }
   try {
     if (typeof serial.getPorts === 'function') {
       const authorizedPorts = await serial.getPorts()
       const configurado = leerPuertoImpresoraConfigurado()
       if (configurado) {
-        const coincidencias = (authorizedPorts as SerialPortLike[]).filter((port) => {
+        const coincidencias = authorizedPorts.filter((port) => {
           const info = port.getInfo?.()
           return info?.usbVendorId === configurado.usbVendorId && info?.usbProductId === configurado.usbProductId
         })
         if (coincidencias.length === 1) return coincidencias[0]
-        if (coincidencias.length > 1) throw new Error('Hay varios dispositivos iguales autorizados; el navegador no permite distinguirlos. Desautorizá el otro dispositivo desde el navegador y volvé a configurar.')
+        if (coincidencias.length > 1) {
+          throw new Error(
+            'Hay varios dispositivos iguales autorizados; el navegador no permite distinguirlos. Desautorizá el otro dispositivo desde el navegador y volvé a configurar.',
+          )
+        }
         throw new Error('La impresora configurada no está conectada o perdió el permiso. Configurala nuevamente en Ajustes.')
       }
-      if (authorizedPorts?.length === 1) return authorizedPorts[0] as SerialPortLike
-      if (authorizedPorts?.length > 1) throw new Error('Hay varios puertos autorizados. Elegí la impresora en Ajustes para evitar enviar el ticket al dispositivo equivocado.')
+      if (authorizedPorts?.length === 1) return authorizedPorts[0]
+      if (authorizedPorts?.length > 1) {
+        throw new Error(
+          'Hay varios puertos autorizados. Elegí la impresora en Ajustes para evitar enviar el ticket al dispositivo equivocado.',
+        )
+      }
     }
   } catch (error) {
-    if (error instanceof Error && (error.message.includes('impresora') || error.message.includes('puertos autorizados') || error.message.includes('dispositivos iguales'))) throw error
+    if (
+      error instanceof Error
+      && (error.message.includes('impresora')
+        || error.message.includes('puertos autorizados')
+        || error.message.includes('dispositivos iguales'))
+    ) {
+      throw error
+    }
   }
   throw new Error('No hay una impresora configurada. Seleccionala desde Ajustes antes de imprimir.')
 }
@@ -279,11 +471,19 @@ const CLAVE_PUERTO_IMPRESORA = 'kioskopos_impresora_serial_v1'
 const CLAVE_APERTURA_AUTOMATICA = 'kioskopos_abrir_cajon_efectivo_v1'
 
 export function getAperturaAutomaticaCajon(): boolean {
-  try { return localStorage.getItem(CLAVE_APERTURA_AUTOMATICA) === 'true' } catch { return false }
+  try {
+    return localStorage.getItem(CLAVE_APERTURA_AUTOMATICA) === 'true'
+  } catch {
+    return false
+  }
 }
 
 export function setAperturaAutomaticaCajon(habilitada: boolean): void {
-  try { localStorage.setItem(CLAVE_APERTURA_AUTOMATICA, String(habilitada)) } catch {}
+  try {
+    localStorage.setItem(CLAVE_APERTURA_AUTOMATICA, String(habilitada))
+  } catch {
+    // Ignorar
+  }
 }
 
 interface DatosPuertoImpresora {
@@ -294,7 +494,7 @@ interface DatosPuertoImpresora {
 export function leerPuertoImpresoraConfigurado(): DatosPuertoImpresora | null {
   try {
     const raw = localStorage.getItem(CLAVE_PUERTO_IMPRESORA)
-    return raw ? JSON.parse(raw) as DatosPuertoImpresora : null
+    return raw ? (JSON.parse(raw) as DatosPuertoImpresora) : null
   } catch {
     return null
   }
@@ -304,17 +504,24 @@ export function leerPuertoImpresoraConfigurado(): DatosPuertoImpresora | null {
 export async function configurarImpresoraSerial(): Promise<{ ok: boolean; mensaje: string }> {
   if (!isWebSerialSupported()) return { ok: false, mensaje: 'Web Serial no es compatible con este navegador.' }
   try {
-    const port = await (navigator as any).serial.requestPort() as SerialPortLike
+    const serial = (navigator as unknown as { serial: SerialApiLike }).serial
+    const port = await serial.requestPort()
     const info = port.getInfo?.() ?? {}
     if (info.usbVendorId === undefined || info.usbProductId === undefined) {
-      return { ok: false, mensaje: 'El navegador no expone un identificador USB para este puerto; no se puede seleccionarlo de forma segura.' }
+      return {
+        ok: false,
+        mensaje: 'El navegador no expone un identificador USB para este puerto; no se puede seleccionarlo de forma segura.',
+      }
     }
     localStorage.setItem(CLAVE_PUERTO_IMPRESORA, JSON.stringify(info))
     window.dispatchEvent(new Event('kioskopos-impresora-configurada'))
     return { ok: true, mensaje: 'Impresora autorizada para este puesto.' }
   } catch (error) {
     const err = error as Error
-    return { ok: false, mensaje: err.name === 'NotFoundError' ? 'Selección cancelada.' : err.message || 'No se pudo configurar la impresora.' }
+    return {
+      ok: false,
+      mensaje: err.name === 'NotFoundError' ? 'Selección cancelada.' : err.message || 'No se pudo configurar la impresora.',
+    }
   }
 }
 
@@ -325,8 +532,20 @@ export async function probarImpresoraSerial(baudRate = 9600): Promise<{ ok: bool
     const port = await obtenerPuertoSerial()
     await asegurarPuertoAbierto(port, baudRate)
     const writer = port.writable.getWriter()
-    try { await writer.write(new TextEncoder().encode('\x1b@\nKioskoPOS - prueba de impresora\n\n')) }
-    finally { try { writer.releaseLock() } catch {}; try { await port.close() } catch {} }
+    try {
+      await writer.write(new TextEncoder().encode('\x1b@\nKioskoPOS - prueba de impresora\n\n'))
+    } finally {
+      try {
+        writer.releaseLock()
+      } catch {
+        // Ignorar
+      }
+      try {
+        await port.close()
+      } catch {
+        // Ignorar
+      }
+    }
     return { ok: true, mensaje: 'Prueba enviada. Verificá que haya salido el papel.' }
   } catch (error) {
     return { ok: false, mensaje: (error as Error).message || 'No se pudo probar la impresora.' }
@@ -336,9 +555,9 @@ export async function probarImpresoraSerial(baudRate = 9600): Promise<{ ok: bool
 async function asegurarPuertoAbierto(port: SerialPortLike, baudRate: number): Promise<void> {
   try {
     await port.open({ baudRate })
-  } catch (err: any) {
-    if (err.name === 'InvalidStateError' || (err.message && err.message.toLowerCase().includes('already open'))) {
-      // El puerto ya se encuentra abierto por una operación previa
+  } catch (err: unknown) {
+    const e = err as Error
+    if (e.name === 'InvalidStateError' || (e.message && e.message.toLowerCase().includes('already open'))) {
       return
     }
     throw err
@@ -351,7 +570,7 @@ async function asegurarPuertoAbierto(port: SerialPortLike, baudRate: number): Pr
 export async function imprimirTicketEscPosDirecto(
   ticket: TicketData,
   anchoPapel: '58mm' | '80mm' = '58mm',
-  baudRate = 9600
+  baudRate = 9600,
 ): Promise<{ ok: boolean; mensaje: string }> {
   if (!isWebSerialSupported()) {
     return {
@@ -361,16 +580,25 @@ export async function imprimirTicketEscPosDirecto(
   }
 
   try {
+    // Validar buffer (fail-closed) antes de abrir puerto físico
+    const buffer = construirBufferEscPos(ticket, anchoPapel)
     const port = await obtenerPuertoSerial()
     await asegurarPuertoAbierto(port, baudRate)
 
     const writer = port.writable.getWriter()
     try {
-      const buffer = construirBufferEscPos(ticket, anchoPapel)
       await writer.write(buffer)
     } finally {
-      try { writer.releaseLock() } catch {}
-      try { await port.close() } catch {}
+      try {
+        writer.releaseLock()
+      } catch {
+        // Ignorar
+      }
+      try {
+        await port.close()
+      } catch {
+        // Ignorar
+      }
     }
 
     return { ok: true, mensaje: 'Ticket impreso correctamente por conexión térmica directa.' }
@@ -391,9 +619,9 @@ export async function imprimirTicketEscPosDirecto(
  */
 export function construirBufferCierreCajaEscPos(
   datos: DatosCierreCaja,
-  anchoPapel: '58mm' | '80mm' = '58mm'
+  anchoPapel: '58mm' | '80mm' = '58mm',
 ): Uint8Array {
-  const anchoCols = anchoPapel === '80mm' ? 42 : 32
+  const anchoCols = anchoPapel === '80mm' ? 48 : 32
   const encoder = new TextEncoder()
   const bytes: number[] = []
 
@@ -410,10 +638,8 @@ export function construirBufferCierreCajaEscPos(
 
   const separador = '-'.repeat(anchoCols)
 
-  // 1. Inicializar impresora
   appendBytes(CMD_INIT)
 
-  // 2. Encabezado de comercio (Centrado)
   appendBytes(CMD_ALIGN_CENTER)
   appendBytes(CMD_DOUBLE_SIZE)
   appendBytes(CMD_BOLD_ON)
@@ -432,7 +658,6 @@ export function construirBufferCierreCajaEscPos(
   appendTexto(datos.esParcial ? '*** ARQUEO PARCIAL (X) ***' : '*** CIERRE DE CAJA (ARQUEO Z) ***')
   appendBytes(CMD_BOLD_OFF)
 
-  // 3. Fechas y cajero
   appendBytes(CMD_ALIGN_LEFT)
   appendTexto(`Apertura: ${formatFecha(datos.fechaApertura)}`)
   appendTexto(`Cierre:   ${formatFecha(datos.fechaCierre)}`)
@@ -442,13 +667,11 @@ export function construirBufferCierreCajaEscPos(
 
   appendTexto(separador)
 
-  // 4. Fondo inicial
   appendBytes(CMD_BOLD_ON)
   appendTexto(formatearLineaDosColumnas('Fondo Inicial:', formatPrecio(datos.montoInicial), anchoCols))
   appendBytes(CMD_BOLD_OFF)
   appendTexto(separador)
 
-  // 5. Ventas por medio
   appendBytes(CMD_BOLD_ON)
   appendTexto('VENTAS POR MEDIO:')
   appendBytes(CMD_BOLD_OFF)
@@ -466,7 +689,6 @@ export function construirBufferCierreCajaEscPos(
   appendTexto(formatearLineaDosColumnas(`TOTAL VENTAS${cantVentas}:`, formatPrecio(datos.totalVentas), anchoCols))
   appendBytes(CMD_BOLD_OFF)
 
-  // 6. Movimientos de caja (ingresos/egresos extra)
   if (datos.ingresosExtra > 0 || datos.egresosExtra > 0) {
     appendTexto(separador)
     appendBytes(CMD_BOLD_ON)
@@ -482,7 +704,6 @@ export function construirBufferCierreCajaEscPos(
 
   appendTexto(separador)
 
-  // 7. Balance de arqueo
   appendBytes(CMD_BOLD_ON)
   appendTexto('ARQUEO DE EFECTIVO:')
   appendBytes(CMD_BOLD_OFF)
@@ -491,11 +712,11 @@ export function construirBufferCierreCajaEscPos(
 
   appendBytes(CMD_BOLD_ON)
   const dif = datos.diferencia
-  const difLabel = dif === 0 ? '$0 (Exacto)' : dif > 0 ? `+${formatPrecio(dif)} (Sobrante)` : `${formatPrecio(dif)} (Faltante)`
+  const difLabel =
+    dif === 0 ? '$0 (Exacto)' : dif > 0 ? `+${formatPrecio(dif)} (Sobrante)` : `${formatPrecio(dif)} (Faltante)`
   appendTexto(formatearLineaDosColumnas('Diferencia:', difLabel, anchoCols))
   appendBytes(CMD_BOLD_OFF)
 
-  // 8. Espacio para firmas
   appendTexto('')
   appendTexto('')
   appendBytes(CMD_ALIGN_CENTER)
@@ -507,26 +728,21 @@ export function construirBufferCierreCajaEscPos(
   appendTexto('Firma Encargado / Dueño')
   appendTexto('')
 
-  // 9. Código de barras de arqueo
   if (datos.sesionId) {
     const barcodeCierre = `${datos.esParcial ? 'X' : 'Z'}-${datos.sesionId.slice(0, 8).toUpperCase()}`
     appendBytes(generarComandoBarcodeEscPos(barcodeCierre))
     appendTexto('')
   }
 
-  // 10. Corte de papel
   appendBytes(CMD_FEED_AND_CUT)
 
   return new Uint8Array(bytes)
 }
 
-/**
- * Envía directamente un ticket de cierre de caja (Arqueo) a la impresora térmica vía Web Serial
- */
 export async function imprimirCierreCajaEscPosDirecto(
   datos: DatosCierreCaja,
   anchoPapel: '58mm' | '80mm' = '58mm',
-  baudRate = 9600
+  baudRate = 9600,
 ): Promise<{ ok: boolean; mensaje: string }> {
   if (!isWebSerialSupported()) {
     return {
@@ -544,8 +760,16 @@ export async function imprimirCierreCajaEscPosDirecto(
       const buffer = construirBufferCierreCajaEscPos(datos, anchoPapel)
       await writer.write(buffer)
     } finally {
-      try { writer.releaseLock() } catch {}
-      try { await port.close() } catch {}
+      try {
+        writer.releaseLock()
+      } catch {
+        // Ignorar
+      }
+      try {
+        await port.close()
+      } catch {
+        // Ignorar
+      }
     }
 
     return { ok: true, mensaje: 'Ticket de cierre impreso correctamente por conexión térmica directa.' }
@@ -561,9 +785,6 @@ export async function imprimirCierreCajaEscPosDirecto(
   }
 }
 
-/**
- * Envía pulso para abrir el cajón de dinero conectado a la impresora
- */
 export async function abrirCajonDineroDirecto(baudRate = 9600): Promise<{ ok: boolean; mensaje: string }> {
   if (!isWebSerialSupported()) {
     return {
@@ -580,8 +801,16 @@ export async function abrirCajonDineroDirecto(baudRate = 9600): Promise<{ ok: bo
     try {
       await writer.write(new Uint8Array(CMD_KICK_DRAWER))
     } finally {
-      try { writer.releaseLock() } catch {}
-      try { await port.close() } catch {}
+      try {
+        writer.releaseLock()
+      } catch {
+        // Ignorar
+      }
+      try {
+        await port.close()
+      } catch {
+        // Ignorar
+      }
     }
 
     return { ok: true, mensaje: 'Cajón de dinero abierto.' }
@@ -590,7 +819,6 @@ export async function abrirCajonDineroDirecto(baudRate = 9600): Promise<{ ok: bo
   }
 }
 
-// Interfaz mínima para Web Serial API
 interface SerialPortLike {
   getInfo?: () => { usbVendorId?: number; usbProductId?: number }
   open: (options: { baudRate: number }) => Promise<void>
@@ -601,4 +829,9 @@ interface SerialPortLike {
       releaseLock: () => void
     }
   }
+}
+
+interface SerialApiLike {
+  getPorts?: () => Promise<SerialPortLike[]>
+  requestPort: () => Promise<SerialPortLike>
 }
