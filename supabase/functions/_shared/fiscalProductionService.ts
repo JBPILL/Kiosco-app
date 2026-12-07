@@ -9,6 +9,11 @@ import {
   readProductionCaExpectation,
 } from './fiscalEnvironment.ts'
 import {
+  buildCanonicalArcaQr,
+  isCreditNoteVoucherType,
+  type CanonicalCbteAsoc,
+} from './fiscalCanonicalRepresentation.ts'
+import {
   parseExactArsToCentavos,
   validateConsumidorFinalIdentification,
 } from './fiscalConsumerThreshold.ts'
@@ -192,28 +197,39 @@ function validYyyyMmDd(value: unknown): string {
   return value
 }
 
-export function buildProductionQrUrl(body: ProductionVoucherBody, cae: string): string {
-  const fechaIso = `${body.fecha.slice(0, 4)}-${body.fecha.slice(4, 6)}-${body.fecha.slice(6, 8)}`
-  const payload = {
-    ver: 1,
-    fecha: fechaIso,
-    cuit: Number(body.cuitEmisor),
-    ptoVta: body.puntoVenta,
-    tipoCmp: body.tipoComprobante,
-    nroCmp: body.numero,
-    importe: Number(body.importes.total),
-    moneda: 'PES',
-    ctz: 1,
-    tipoDocRec: body.tipoDocumento,
-    nroDocRec: Number(body.numeroDocumento),
-    tipoCodAut: 'E',
-    codAut: Number(cae),
-  }
-  const json = JSON.stringify(payload)
-  const bytes = new TextEncoder().encode(json)
-  let binary = ''
-  for (const b of bytes) binary += String.fromCharCode(b)
-  return `https://www.arca.gob.ar/fe/qr/?p=${btoa(binary)}`
+export function buildProductionQrUrl(
+  body: ProductionVoucherBody,
+  cae: string,
+  caeVencimiento?: string,
+): string {
+  const firstAsoc = body.comprobantesAsociados?.[0]
+  const cbteAsoc: CanonicalCbteAsoc | null = isCreditNoteVoucherType(body.tipoComprobante)
+    ? firstAsoc
+      ? {
+          tipo: firstAsoc.tipo as 1 | 6 | 11,
+          puntoVenta: firstAsoc.puntoVenta,
+          numero: firstAsoc.numero,
+          cuit: firstAsoc.cuit,
+          fecha: firstAsoc.fecha,
+        }
+      : null
+    : null
+  return buildCanonicalArcaQr({
+    entorno: 'PRODUCCION',
+    fecha: body.fecha,
+    cuitEmisor: body.cuitEmisor,
+    puntoVenta: body.puntoVenta,
+    tipoComprobante: body.tipoComprobante,
+    numeroComprobante: body.numero,
+    importeTotal: body.importes.total,
+    moneda: body.moneda,
+    cotizacion: body.cotizacion,
+    tipoDocReceptor: body.tipoDocumento,
+    nroDocReceptor: body.numeroDocumento,
+    cae,
+    caeVencimiento: caeVencimiento ?? body.fecha,
+    cbteAsoc,
+  }).url
 }
 
 function createProductionTicketLoader(ctx: ProductionServiceContext): WsaaTicketLoader {
@@ -603,7 +619,9 @@ export async function consultarEstadoVentaProduccion(
         cae: aut?.cae ?? null,
         cae_vencimiento: aut?.vencimiento ?? null,
         procesado_en: aut?.procesado_en ?? null,
-        qr_url: aut?.cae && cuerpo ? buildProductionQrUrl(cuerpo, String(aut.cae)) : null,
+        qr_url: aut?.cae && aut?.vencimiento && cuerpo
+          ? buildProductionQrUrl(cuerpo, String(aut.cae), String(aut.vencimiento))
+          : null,
       }
     }
   }
@@ -656,7 +674,7 @@ export async function conciliarFacturaProduccion(
       numero: cuerpo.numero,
       cae: aut.cae,
       cae_vencimiento: aut.vencimiento,
-      qr_url: buildProductionQrUrl(cuerpo, String(aut.cae)),
+      qr_url: buildProductionQrUrl(cuerpo, String(aut.cae), String(aut.vencimiento)),
       presentacion_emisor: opData.presentacion_emisor,
       comprobante: cuerpo,
       puede_reenviar: false,
@@ -710,7 +728,7 @@ export async function conciliarFacturaProduccion(
       cae: consultOutcome.cae,
       cae_vencimiento: consultOutcome.vencimiento,
       procesado_en: consultOutcome.procesadoEn,
-      qr_url: buildProductionQrUrl(cuerpo, consultOutcome.cae),
+      qr_url: buildProductionQrUrl(cuerpo, consultOutcome.cae, consultOutcome.vencimiento),
       presentacion_emisor: opData.presentacion_emisor,
       comprobante: cuerpo,
       puede_reenviar: false,
@@ -946,7 +964,7 @@ export async function conciliarNotaCreditoProduccion(
       numero: cuerpo.numero,
       cae: aut.cae,
       cae_vencimiento: aut.vencimiento,
-      qr_url: buildProductionQrUrl(cuerpo, String(aut.cae)),
+      qr_url: buildProductionQrUrl(cuerpo, String(aut.cae), String(aut.vencimiento)),
       comprobante: cuerpo,
       puede_reenviar: false,
     }
@@ -997,7 +1015,7 @@ export async function conciliarNotaCreditoProduccion(
       numero: cuerpo.numero,
       cae: consultOutcome.cae,
       cae_vencimiento: consultOutcome.vencimiento,
-      qr_url: buildProductionQrUrl(cuerpo, consultOutcome.cae),
+      qr_url: buildProductionQrUrl(cuerpo, consultOutcome.cae, consultOutcome.vencimiento),
       comprobante: cuerpo,
       puede_reenviar: false,
     }

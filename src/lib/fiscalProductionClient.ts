@@ -53,15 +53,37 @@ export interface FiscalProductionCreditNoteState {
   solicitud_id: string
   operacion_origen_id: string
   estado: 'BORRADOR' | 'RESERVADA' | 'ENVIO_INCIERTO' | 'AUTORIZADA' | 'CONFLICTO' | 'CANCELADA'
+  cuit_emisor?: string
   tipo_comprobante: number
   punto_venta: number
   numero: number
   importe: string
   cuerpo_sha256: string
   requiere_conciliacion: boolean
+  motivo?: string | null
+  comprobante?: Record<string, unknown> | null
+  cbte_asoc?: {
+    tipo: number
+    puntoVenta: number
+    numero: number
+    cuit?: string
+    fecha?: string
+  } | null
   cae?: string | null
   cae_vencimiento?: string | null
   qr_url?: string | null
+}
+
+export interface FiscalProductionSaleLine {
+  descripcion: string
+  cantidad: number
+  precio_unitario: string
+  subtotal: string
+}
+
+export interface FiscalProductionSalePayment {
+  medio_pago: string
+  monto: string
 }
 
 export interface FiscalProductionSaleState {
@@ -69,7 +91,10 @@ export interface FiscalProductionSaleState {
   venta_id: string
   kiosco_id: string
   estado_venta: string
+  fecha_venta?: string
   total_venta: string
+  lineas_venta?: FiscalProductionSaleLine[]
+  pagos_venta?: FiscalProductionSalePayment[]
   incluye_recepcion_envases: boolean
   emisor: FiscalProductionEmisorSummary
   parametros_vigentes: boolean

@@ -1349,6 +1349,8 @@ DECLARE
   v_aut_found boolean := false;
   v_factura jsonb := NULL;
   v_ncs jsonb := '[]'::jsonb;
+  v_lineas_venta jsonb := '[]'::jsonb;
+  v_pagos_venta jsonb := '[]'::jsonb;
   v_incluye_envases boolean;
 BEGIN
   IF auth.uid() IS NULL OR NOT coalesce(auth.role() = 'authenticated', false) THEN
@@ -1370,6 +1372,37 @@ BEGIN
     SELECT 1 FROM public.detalles_venta d
     WHERE d.venta_id = v_venta.id AND coalesce(d.es_devolucion_envase, false)
   );
+
+  SELECT coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'descripcion', coalesce(nullif(btrim(p.descripcion), ''), 'Artículo'),
+        'cantidad', d.cantidad,
+        'precio_unitario', to_char(round(d.precio_unitario::numeric, 2), 'FM9999999990.00'),
+        'subtotal', to_char(round(d.subtotal::numeric, 2), 'FM9999999990.00')
+      )
+      ORDER BY d.id
+    ),
+    '[]'::jsonb
+  )
+  INTO v_lineas_venta
+  FROM public.detalles_venta d
+  LEFT JOIN public.productos p ON p.id = d.producto_id
+  WHERE d.venta_id = v_venta.id;
+
+  SELECT coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'medio_pago', pv.medio_pago,
+        'monto', to_char(round(pv.monto::numeric, 2), 'FM9999999990.00')
+      )
+      ORDER BY pv.id
+    ),
+    '[]'::jsonb
+  )
+  INTO v_pagos_venta
+  FROM public.pagos_venta pv
+  WHERE pv.venta_id = v_venta.id;
 
   SELECT * INTO v_emisor FROM public.fiscal_emisores_produccion WHERE kiosco_id = v_venta.kiosco_id;
   v_emisor_found := FOUND;
@@ -1418,12 +1451,16 @@ BEGIN
           'solicitud_id', n.id,
           'operacion_origen_id', n.operacion_origen_id,
           'estado', nr.estado,
+          'cuit_emisor', nr.cuit_emisor,
           'tipo_comprobante', nr.tipo_comprobante,
           'punto_venta', nr.punto_venta,
           'numero', nr.numero,
           'importe', (nr.cuerpo_canonico::jsonb#>>'{importes,total}'),
           'cuerpo_sha256', nr.cuerpo_sha256,
           'requiere_conciliacion', (nr.estado = 'ENVIO_INCIERTO'),
+          'motivo', (n.solicitud->>'motivo'),
+          'comprobante', (nr.cuerpo_canonico::jsonb),
+          'cbte_asoc', (nr.cuerpo_canonico::jsonb->'comprobantesAsociados'->0),
           'cae', na.cae,
           'cae_vencimiento', na.vencimiento,
           'confirmado_en', na.confirmado_en
@@ -1444,7 +1481,10 @@ BEGIN
     'venta_id', v_venta.id,
     'kiosco_id', v_venta.kiosco_id,
     'estado_venta', v_venta.estado,
+    'fecha_venta', v_venta.fecha_hora,
     'total_venta', to_char(round(v_venta.total::numeric, 2), 'FM9999999990.00'),
+    'lineas_venta', v_lineas_venta,
+    'pagos_venta', v_pagos_venta,
     'incluye_recepcion_envases', v_incluye_envases,
     'actor_rol', v_actor.rol,
     'emisor', CASE WHEN v_emisor_found THEN jsonb_build_object(
