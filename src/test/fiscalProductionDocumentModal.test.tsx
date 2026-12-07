@@ -194,19 +194,89 @@ describe('FiscalDocumentModal (modo PRODUCCION)', () => {
       />,
     )
 
-    // En ENVIO_INCIERTO no aparece botón Emitir Factura, solo Conciliar con ARCA (FECompConsultar)
+    // En ENVIO_INCIERTO no aparece botón Emitir Factura ni acciones de descarga/impresión, solo Conciliar con ARCA
     const btnConciliar = await screen.findByRole('button', { name: 'Conciliar con ARCA (FECompConsultar)' })
     expect(screen.queryByRole('button', { name: /Emitir Factura/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Descargar PDF A4' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ticket Térmico (58mm / 80mm)' })).toBeNull()
 
     fireEvent.click(btnConciliar)
     await waitFor(() => expect(conciliarFactura).toHaveBeenCalledTimes(1))
     expect(await screen.findByText('CAE: 75123456789012')).toBeTruthy()
+
+    // Una vez AUTORIZADA la factura, se habilitan las acciones PDF A4 y Ticket Térmico
+    expect(screen.getByRole('button', { name: 'Descargar PDF A4' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Imprimir PDF A4' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ticket Térmico (58mm / 80mm)' })).toBeTruthy()
 
     // Emitir Nota de Crédito asociada
     const btnNc = screen.getByRole('button', { name: 'Emitir Nota de Crédito (NC C)' })
     fireEvent.click(btnNc)
     await waitFor(() => expect(emitirNotaCredito).toHaveBeenCalledTimes(1))
     expect(await screen.findByText(/75987654321098/)).toBeTruthy()
+
+    // Acciones de descarga/impresión para la Nota de Crédito AUTORIZADA
+    expect(screen.getByRole('button', { name: 'Descargar PDF A4 (NC)' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Imprimir PDF A4 (NC)' })).toBeTruthy()
+    const btnTicketNc = screen.getByRole('button', { name: 'Ticket Térmico NC (58mm / 80mm)' })
+    fireEvent.click(btnTicketNc)
+    expect(await screen.findByText(/Cbte\. Asociado:/i)).toBeTruthy()
+    expect(screen.getByText(/Factura C \(Cód\. 11\) 00004-00000007/i)).toBeTruthy()
+  })
+
+  it('bloquea acciones de descarga e impresión de NC cuando la Nota de Crédito está en ENVIO_INCIERTO', async () => {
+    vi.stubEnv('VITE_KIOSKO_ARCA_PRODUCCION_EMISION', 'true')
+    vi.stubEnv('VITE_KIOSKO_ARCA_PRODUCCION_NC', 'true')
+
+    const mockClient: FiscalProductionClient = {
+      consultarEstadoVenta: vi.fn(async () =>
+        saleState({
+          factura: {
+            operacion_id: '10000000-0000-4000-8000-000000000001',
+            estado: 'AUTORIZADA',
+            cuit_emisor: '20123456786',
+            punto_venta: 4,
+            tipo_comprobante: 11,
+            numero: 7,
+            solicitud_sha256: '1'.repeat(64),
+            requiere_conciliacion: false,
+            cae: '75123456789012',
+            cae_vencimiento: '20261216',
+          },
+          notas_credito: [
+            {
+              solicitud_id: '40000000-0000-4000-8000-000000000002',
+              operacion_origen_id: '10000000-0000-4000-8000-000000000001',
+              estado: 'ENVIO_INCIERTO',
+              tipo_comprobante: 13,
+              punto_venta: 4,
+              numero: 2,
+              importe: '2500.00',
+              cuerpo_sha256: '2'.repeat(64),
+              requiere_conciliacion: true,
+            },
+          ],
+        }),
+      ),
+      emitirFactura: vi.fn(),
+      conciliarFactura: vi.fn(),
+      emitirNotaCredito: vi.fn(),
+      conciliarNotaCredito: vi.fn(),
+    }
+
+    render(
+      <FiscalDocumentModal
+        isOpen
+        onClose={vi.fn()}
+        scope={SCOPE}
+        mode="PRODUCCION"
+        productionClient={mockClient}
+      />,
+    )
+
+    expect(await screen.findByRole('button', { name: 'Conciliar Nota de Crédito (FECompConsultar)' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Descargar PDF A4 (NC)' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ticket Térmico NC (58mm / 80mm)' })).toBeNull()
   })
 
   it('mantiene checkout-manual 100% desacoplado: un error fiscal devuelve null sin mutar ventas ni lanzar excepción', async () => {

@@ -581,8 +581,21 @@ export function HistorialTicketsModal({
         </Modal>
       )}
 
-      {/* Visor de comprobante para impresión térmica y WhatsApp */}
-      {isOpen && ventaFiscal && puedeRevisarFiscal && usuario?.auth_user_id && usuario.kiosco_id && <FiscalDocumentModal isOpen onClose={() => setVentaFiscal(null)} scope={{ authId: usuario.auth_user_id, kioskId: usuario.kiosco_id, saleId: ventaFiscal.id }} onCommercialRecorded={() => { void cargarVentas().catch(() => toast.error('La devolución sigue registrada. Actualizá el historial para ver los datos recientes.')); onOperacionRegistrada?.() }} />}
+      {/* Visor de comprobante fiscal ARCA (Homologación o Producción según gate activo) e impresión térmica */}
+      {isOpen && ventaFiscal && (puedeRevisarFiscal || puedeEmitirFiscalProd) && usuario?.auth_user_id && usuario.kiosco_id && (
+        <FiscalDocumentModal
+          isOpen
+          onClose={() => setVentaFiscal(null)}
+          mode={puedeEmitirFiscalProd ? 'PRODUCCION' : 'HOMOLOGACION'}
+          scope={{ authId: usuario.auth_user_id, kioskId: usuario.kiosco_id, saleId: ventaFiscal.id }}
+          onCommercialRecorded={() => {
+            void cargarVentas().catch(() =>
+              toast.error('La operación sigue registrada. Actualizá el historial para ver los datos recientes.'),
+            )
+            onOperacionRegistrada?.()
+          }}
+        />
+      )}
       <TicketReceiptModal
         isOpen={Boolean(ticketSeleccionado)}
         onClose={() => setTicketSeleccionado(null)}

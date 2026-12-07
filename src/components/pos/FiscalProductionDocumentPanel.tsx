@@ -1,12 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../ui/Button'
 import { Modal } from '../ui/Modal'
+import { TicketReceiptModal, type TicketData } from './TicketReceiptModal'
 import { notasCreditoFiscalProduccionActivas } from '../../lib/pilotExpansion'
 import { leerFichaFiscalProduccionDueno } from '../../lib/fiscalProductionProfileClient'
+import {
+  buildCanonicalFromProductionCreditNote,
+  buildCanonicalFromProductionInvoice,
+  canonicalDocumentToTicketData,
+  esComprobanteProduccionAutorizadoConCae,
+} from '../../lib/fiscalProductionRepresentation'
+import { imprimirTicketEscPosDirecto, isWebSerialSupported } from '../../lib/escposPrinter'
+import { getAnchoTicketGuardado } from '../../lib/ticketPreferences'
 import {
   createFiscalProductionClient,
   type EmitirFacturaProduccionInput,
   type FiscalProductionClient,
+  type FiscalProductionCreditNoteState,
+  type FiscalProductionFacturaState,
   type FiscalProductionSaleState,
   type FiscalProductionScope,
 } from '../../lib/fiscalProductionClient'
@@ -16,6 +27,7 @@ import {
   resolveConsumidorFinalThresholdCentavos,
   validateConsumidorFinalIdentification,
 } from '../../../supabase/functions/_shared/fiscalConsumerThreshold'
+import toast from 'react-hot-toast'
 
 interface FiscalProductionDocumentPanelProps {
   onClose: () => void
@@ -103,6 +115,12 @@ function traducirErrorProduccion(err: unknown, umbralTexto: string): string {
   if (msg.includes('NOTAS_CREDITO_PRODUCCION_NO_HABILITADAS')) {
     return 'La emisión de Notas de Crédito en Producción está desactivada por gate operativo.'
   }
+  if (msg.includes('FISCAL_PDF_FUENTE_NO_COMPATIBLE')) {
+    return 'Alguno de los textos del comprobante contiene caracteres fuera del repertorio soportado por el PDF fiscal.'
+  }
+  if (msg.includes('FISCAL_CBTE_ASOC_REQUERIDO')) {
+    return 'No se puede representar la Nota de Crédito porque falta el comprobante asociado obligatorio (CbteAsoc).'
+  }
   return 'No se pudo confirmar la operación con ARCA. Conservá la venta y revisá el estado del comprobante.'
 }
 
@@ -115,6 +133,9 @@ export function FiscalProductionDocumentPanel({
   const [state, setState] = useState<FiscalProductionSaleState | null>(null)
   const [cargando, setCargando] = useState(true)
   const [procesando, setProcesando] = useState(false)
+  const [exportandoPdf, setExportandoPdf] = useState(false)
+  const [imprimiendoEscPos, setImprimiendoEscPos] = useState(false)
+  const [ticketTermicoActivo, setTicketTermicoActivo] = useState<TicketData | null>(null)
   const [error, setError] = useState('')
   const inFlightRef = useRef(false)
 
@@ -353,283 +374,474 @@ export function FiscalProductionDocumentPanel({
     }
   }
 
+  const ejecutarPdfA4 = async (
+    target: { clase: 'FACTURA'; factura: FiscalProductionFacturaState } | { clase: 'NC'; nc: FiscalProductionCreditNoteState },
+    modoSalida: 'DESCARGAR' | 'IMPRIMIR',
+  ) => {
+    if (!state || exportandoPdf) return
+    setExportandoPdf(true)
+    setError('')
+    try {
+      const canonical = target.clase === 'FACTURA'
+        ? buildCanonicalFromProductionInvoice(state, target.factura)
+        : buildCanonicalFromProductionCreditNote(state, target.nc)
+      const { createCanonicalFiscalPdf } = await import('../../lib/fiscalRepresentationPdf')
+      const pdf = await createCanonicalFiscalPdf(canonical)
+      if (modoSalida === 'DESCARGAR') {
+        pdf.doc.save(pdf.fileName)
+        toast.success(`PDF A4 descargado (${pdf.fileName})`)
+      } else {
+        const blob = pdf.doc.output('blob')
+        const blobUrl = URL.createObjectURL(blob)
+        const win = window.open(blobUrl, '_blank', 'noopener')
+        if (!win) {
+          pdf.doc.save(pdf.fileName)
+          toast.success(`Ventana emergente bloqueada: se descargó ${pdf.fileName}`)
+          URL.revokeObjectURL(blobUrl)
+        } else {
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 60000)
+        }
+      }
+    } catch (err) {
+      setError(traducirErrorProduccion(err, umbralInfo.texto))
+    } finally {
+      setExportandoPdf(false)
+    }
+  }
+
+  const abrirTicketTermico = (
+    target: { clase: 'FACTURA'; factura: FiscalProductionFacturaState } | { clase: 'NC'; nc: FiscalProductionCreditNoteState },
+  ) => {
+    if (!state) return
+    setError('')
+    try {
+      const canonical = target.clase === 'FACTURA'
+        ? buildCanonicalFromProductionInvoice(state, target.factura)
+        : buildCanonicalFromProductionCreditNote(state, target.nc)
+      setTicketTermicoActivo(canonicalDocumentToTicketData(canonical, state))
+    } catch (err) {
+      setError(traducirErrorProduccion(err, umbralInfo.texto))
+    }
+  }
+
+  const ejecutarImpresionEscPos = async (
+    target: { clase: 'FACTURA'; factura: FiscalProductionFacturaState } | { clase: 'NC'; nc: FiscalProductionCreditNoteState },
+  ) => {
+    if (!state || imprimiendoEscPos) return
+    setImprimiendoEscPos(true)
+    setError('')
+    try {
+      const canonical = target.clase === 'FACTURA'
+        ? buildCanonicalFromProductionInvoice(state, target.factura)
+        : buildCanonicalFromProductionCreditNote(state, target.nc)
+      const ticketData = canonicalDocumentToTicketData(canonical, state)
+      const res = await imprimirTicketEscPosDirecto(ticketData, getAnchoTicketGuardado())
+      if (res.ok) {
+        toast.success(res.mensaje)
+      } else {
+        toast.error(res.mensaje)
+      }
+    } catch (err) {
+      setError(traducirErrorProduccion(err, umbralInfo.texto))
+    } finally {
+      setImprimiendoEscPos(false)
+    }
+  }
+
   const factura = state?.factura ?? null
+  const facturaListaParaImprimir = esComprobanteProduccionAutorizadoConCae(factura)
   const ncActivasFlag = notasCreditoFiscalProduccionActivas()
   const ncEnCursoOAutorizada = state?.notas_credito.find((n) =>
     ['ENVIO_INCIERTO', 'AUTORIZADA', 'RESERVADA'].includes(n.estado),
   )
+  const ncListaParaImprimir = esComprobanteProduccionAutorizadoConCae(ncEnCursoOAutorizada)
+  const serialDisponible = isWebSerialSupported()
 
   return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      title="Facturación Electrónica ARCA · Producción"
-      size="xl"
-      footer={
-        <Button variant="secondary" onClick={onClose} disabled={procesando}>
-          Cerrar
-        </Button>
-      }
-    >
-      <div className="space-y-4 text-sm">
-        {cargando && <p role="status">Consultando ficha fiscal y estado de la venta…</p>}
+    <>
+      <Modal
+        isOpen
+        onClose={onClose}
+        title="Facturación Electrónica ARCA · Producción"
+        size="xl"
+        footer={
+          <Button variant="secondary" onClick={onClose} disabled={procesando}>
+            Cerrar
+          </Button>
+        }
+      >
+        <div className="space-y-4 text-sm">
+          {cargando && <p role="status">Consultando ficha fiscal y estado de la venta…</p>}
 
-        {error && (
-          <div
-            role="alert"
-            className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-800 dark:text-red-200 font-medium"
-          >
-            {error}
-          </div>
-        )}
-
-        {!cargando && state && (
-          <>
-            {/* Resumen de Ficha Persistente del Emisor */}
-            <div className="p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/40 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              <div>
-                <span className="text-gray-500 dark:text-gray-400 block">Emisor (Ficha Persistente)</span>
-                <strong className="text-gray-900 dark:text-white">
-                  {state.emisor.razon_social || 'Sin razón social'}
-                </strong>
-                <span className="block text-[11px] text-gray-500">
-                  CUIT: {state.emisor.cuit_emisor || '—'} · PV: {state.emisor.punto_venta ?? '—'}
-                </span>
-              </div>
-              <div>
-                <span className="text-gray-500 dark:text-gray-400 block">Condición IVA Emisor</span>
-                <strong className="text-gray-900 dark:text-white">
-                  {state.emisor.condicion_iva || 'No configurada'}
-                </strong>
-              </div>
-              <div>
-                <span className="text-gray-500 dark:text-gray-400 block">Total Venta Comercial</span>
-                <strong className="text-base text-indigo-700 dark:text-indigo-300">
-                  ${state.total_venta}
-                </strong>
-              </div>
+          {error && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-800 dark:text-red-200 font-medium"
+            >
+              {error}
             </div>
+          )}
 
-            {/* Avisos de bloqueo fail-closed */}
-            {!state.emisor.habilitado && (
-              <div
-                role="alert"
-                className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200"
-              >
-                <strong>Ficha fiscal no habilitada:</strong> Tu comercio aún no está habilitado por SuperAdmin o falta vincular el certificado SaaS delegado (<code className="font-mono">wsfe</code>). Completá tus datos en Configuración y solicitá la activación.
+          {!cargando && state && (
+            <>
+              {/* Resumen de Ficha Persistente del Emisor */}
+              <div className="p-3.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/40 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block">Emisor (Ficha Persistente)</span>
+                  <strong className="text-gray-900 dark:text-white">
+                    {state.emisor.razon_social || 'Sin razón social'}
+                  </strong>
+                  <span className="block text-[11px] text-gray-500">
+                    CUIT: {state.emisor.cuit_emisor || '—'} · PV: {state.emisor.punto_venta ?? '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block">Condición IVA Emisor</span>
+                  <strong className="text-gray-900 dark:text-white">
+                    {state.emisor.condicion_iva || 'No configurada'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-gray-500 dark:text-gray-400 block">Total Venta Comercial</span>
+                  <strong className="text-base text-indigo-700 dark:text-indigo-300">
+                    ${state.total_venta}
+                  </strong>
+                </div>
               </div>
-            )}
 
-            {state.incluye_recepcion_envases && (
-              <div
-                role="alert"
-                className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200"
-              >
-                <strong>Venta con envases retornables bloqueada:</strong> Esta venta incluye recepción de envases retornables y no puede facturarse electrónicamente hasta confirmación del criterio contable. La venta comercial permanece intacta.
-              </div>
-            )}
-
-            {/* Estado ENVIO_INCIERTO de Factura -> Botón explícito Conciliar con ARCA (FECompConsultar) */}
-            {factura && factura.estado === 'ENVIO_INCIERTO' && (
-              <section
-                aria-label="Conciliación de envío incierto"
-                className="p-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 space-y-3"
-              >
-                <h3 className="font-bold text-amber-900 dark:text-amber-200">
-                  Comprobante en estado ENVIO_INCIERTO ({nombreComprobante(factura.tipo_comprobante)} #{factura.numero})
-                </h3>
-                <p className="text-xs text-amber-800 dark:text-amber-300">
-                  La intención de envío quedó registrada antes de la llamada de red, pero la respuesta de ARCA no se confirmó. <strong>La reemisión está bloqueada</strong> para impedir duplicar numeración. Usá la consulta oficial <code className="font-mono">FECompConsultar</code> para recuperar el CAE o confirmar el estado.
-                </p>
-                <Button
-                  type="button"
-                  variant="primary"
-                  loading={procesando}
-                  disabled={procesando}
-                  onClick={() => void handleConciliarFactura(factura.operacion_id)}
+              {/* Avisos de bloqueo fail-closed */}
+              {!state.emisor.habilitado && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200"
                 >
-                  Conciliar con ARCA (FECompConsultar)
-                </Button>
-              </section>
-            )}
+                  <strong>Ficha fiscal no habilitada:</strong> Tu comercio aún no está habilitado por SuperAdmin o falta vincular el certificado SaaS delegado (<code className="font-mono">wsfe</code>). Completá tus datos en Configuración y solicitá la activación.
+                </div>
+              )}
 
-            {/* Factura AUTORIZADA + flujo de Nota de Crédito */}
-            {factura && factura.estado === 'AUTORIZADA' && (
-              <section
-                aria-label="Comprobante fiscal autorizado"
-                className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/25 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-bold text-emerald-900 dark:text-emerald-200">
-                    {nombreComprobante(factura.tipo_comprobante)} Autorizada — PV {String(factura.punto_venta).padStart(4, '0')} #{String(factura.numero).padStart(8, '0')}
+              {state.incluye_recepcion_envases && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200"
+                >
+                  <strong>Venta con envases retornables bloqueada:</strong> Esta venta incluye recepción de envases retornables y no puede facturarse electrónicamente hasta confirmación del criterio contable. La venta comercial permanece intacta.
+                </div>
+              )}
+
+              {/* Estado ENVIO_INCIERTO de Factura -> Botón explícito Conciliar con ARCA (FECompConsultar); acciones PDF/ticket bloqueadas */}
+              {factura && factura.estado === 'ENVIO_INCIERTO' && (
+                <section
+                  aria-label="Conciliación de envío incierto"
+                  className="p-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 space-y-3"
+                >
+                  <h3 className="font-bold text-amber-900 dark:text-amber-200">
+                    Comprobante en estado ENVIO_INCIERTO ({nombreComprobante(factura.tipo_comprobante)} #{factura.numero})
                   </h3>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold">
-                    CAE: {factura.cae}
-                  </span>
-                </div>
-                <p className="text-xs text-emerald-800 dark:text-emerald-300">
-                  Vencimiento CAE: <strong>{factura.cae_vencimiento}</strong>
-                </p>
-
-                {ncActivasFlag && (
-                  <div className="pt-3 border-t border-emerald-200 dark:border-emerald-800/60 space-y-3">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">
-                      Nota de Crédito Asociada (CbteAsoc inmutable)
-                    </h4>
-
-                    {!ncEnCursoOAutorizada && (
-                      <div className="space-y-2.5">
-                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">
-                          Motivo de Nota de Crédito
-                          <input
-                            type="text"
-                            value={motivoNc}
-                            onChange={(e) => setMotivoNc(e.target.value)}
-                            disabled={procesando}
-                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-xs"
-                          />
-                        </label>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          loading={procesando}
-                          disabled={procesando}
-                          onClick={() => void handleEmitirNc(factura.operacion_id)}
-                        >
-                          Emitir Nota de Crédito ({factura.tipo_comprobante === 1 ? 'NC A' : factura.tipo_comprobante === 6 ? 'NC B' : 'NC C'})
-                        </Button>
-                      </div>
-                    )}
-
-                    {ncEnCursoOAutorizada && ncEnCursoOAutorizada.estado === 'ENVIO_INCIERTO' && (
-                      <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2">
-                        <p className="text-xs text-amber-900 dark:text-amber-200">
-                          Nota de Crédito #{ncEnCursoOAutorizada.numero} en estado <strong>ENVIO_INCIERTO</strong>. Reemisión bloqueada.
-                        </p>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          loading={procesando}
-                          disabled={procesando}
-                          onClick={() => void handleConciliarNc(ncEnCursoOAutorizada.solicitud_id)}
-                        >
-                          Conciliar Nota de Crédito (FECompConsultar)
-                        </Button>
-                      </div>
-                    )}
-
-                    {ncEnCursoOAutorizada && ncEnCursoOAutorizada.estado === 'AUTORIZADA' && (
-                      <div className="p-3 rounded-lg bg-white/80 dark:bg-gray-800/80 border border-emerald-200 dark:border-emerald-800 text-xs">
-                        <strong>{nombreComprobante(ncEnCursoOAutorizada.tipo_comprobante)} #{String(ncEnCursoOAutorizada.numero).padStart(8, '0')}</strong> autorizada — CAE: <strong>{ncEnCursoOAutorizada.cae}</strong> (Vto: {ncEnCursoOAutorizada.cae_vencimiento})
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* Formulario de emisión de Factura (solo si no existe operación activa/incierta/autorizada) */}
-            {(!factura || factura.estado === 'RECHAZO_CORREGIDO') && (
-              <section
-                aria-label="Emisión de factura electrónica"
-                className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 space-y-3.5"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-gray-900 dark:text-white">
-                    Datos del Receptor · {nombreComprobante(tipoComprobanteSugerido)}
-                  </h3>
-                  <span className="text-[11px] text-gray-500">
-                    Umbral CF identificación: {umbralInfo.texto}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <label className="block font-medium text-gray-700 dark:text-gray-300">
-                    Condición IVA Receptor
-                    <select
-                      aria-label="Condición IVA Receptor"
-                      value={condicionReceptor}
-                      onChange={(e) => {
-                        const next = Number(e.target.value)
-                        setCondicionReceptor(next)
-                        if (next === 1) {
-                          setDocTipo(80)
-                          if (docNro === '0') setDocNro('')
-                        }
-                      }}
-                      disabled={!state.emisor.habilitado || state.incluye_recepcion_envases || procesando}
-                      className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
-                    >
-                      <option value={5}>Consumidor Final (5)</option>
-                      <option value={6}>Responsable Monotributo (6)</option>
-                      <option value={4}>IVA Sujeto Exento (4)</option>
-                      {state.emisor.condicion_iva === 'RESPONSABLE_INSCRIPTO' && (
-                        <option value={1}>IVA Responsable Inscripto (1)</option>
-                      )}
-                    </select>
-                  </label>
-
-                  <label className="block font-medium text-gray-700 dark:text-gray-300">
-                    Tipo de Documento
-                    <select
-                      aria-label="Tipo de Documento Receptor"
-                      value={docTipo}
-                      onChange={(e) => {
-                        const next = Number(e.target.value) as 80 | 96 | 99
-                        setDocTipo(next)
-                        setDocNro(next === 99 ? '0' : '')
-                      }}
-                      disabled={!state.emisor.habilitado || state.incluye_recepcion_envases || procesando}
-                      className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
-                    >
-                      <option value={99}>Sin identificar (99)</option>
-                      <option value={96}>DNI (96)</option>
-                      <option value={80}>CUIT (80)</option>
-                    </select>
-                  </label>
-
-                  <label className="block font-medium text-gray-700 dark:text-gray-300">
-                    Número de Documento
-                    <input
-                      aria-label="Número de Documento Receptor"
-                      type="text"
-                      inputMode="numeric"
-                      value={docTipo === 99 ? '0' : docNro}
-                      onChange={(e) => setDocNro(e.target.value.replace(/\D/g, '').slice(0, 11))}
-                      disabled={docTipo === 99 || !state.emisor.habilitado || state.incluye_recepcion_envases || procesando}
-                      placeholder={docTipo === 80 ? '11 dígitos CUIT' : docTipo === 96 ? '7 u 8 dígitos DNI' : '0'}
-                      className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
-                    />
-                  </label>
-                </div>
-
-                {validacionReceptorVivo && (
-                  <p role="alert" className="text-xs text-amber-800 dark:text-amber-300 font-medium">
-                    {validacionReceptorVivo}
+                  <p className="text-xs text-amber-800 dark:text-amber-300">
+                    La intención de envío quedó registrada antes de la llamada de red, pero la respuesta de ARCA no se confirmó. <strong>La reemisión y la impresión fiscal están bloqueadas</strong> hasta confirmar el CAE con <code className="font-mono">FECompConsultar</code>.
                   </p>
-                )}
-
-                <div className="flex justify-end pt-2">
                   <Button
                     type="button"
                     variant="primary"
                     loading={procesando}
-                    disabled={
-                      procesando
-                      || !state.emisor.habilitado
-                      || state.incluye_recepcion_envases
-                      || Boolean(validacionReceptorVivo)
-                    }
-                    onClick={() => void handleEmitirFactura()}
+                    disabled={procesando}
+                    onClick={() => void handleConciliarFactura(factura.operacion_id)}
                   >
-                    Emitir {nombreComprobante(tipoComprobanteSugerido)}
+                    Conciliar con ARCA (FECompConsultar)
                   </Button>
-                </div>
-              </section>
-            )}
-          </>
-        )}
-      </div>
-    </Modal>
+                </section>
+              )}
+
+              {/* Factura AUTORIZADA + Acciones PDF A4 / Ticket Térmico / ESC-POS + Nota de Crédito */}
+              {factura && factura.estado === 'AUTORIZADA' && (
+                <section
+                  aria-label="Comprobante fiscal autorizado"
+                  className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/25 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-bold text-emerald-900 dark:text-emerald-200">
+                      {nombreComprobante(factura.tipo_comprobante)} Autorizada — PV {String(factura.punto_venta).padStart(5, '0')} #{String(factura.numero).padStart(8, '0')}
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold">
+                      CAE: {factura.cae}
+                    </span>
+                  </div>
+                  <p className="text-xs text-emerald-800 dark:text-emerald-300">
+                    Vencimiento CAE: <strong>{factura.cae_vencimiento}</strong>
+                  </p>
+
+                  {facturaListaParaImprimir && (
+                    <div
+                      aria-label="Acciones de representación de factura"
+                      className="flex flex-wrap items-center gap-2 pt-1"
+                    >
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        loading={exportandoPdf}
+                        disabled={exportandoPdf || procesando}
+                        onClick={() => void ejecutarPdfA4({ clase: 'FACTURA', factura }, 'DESCARGAR')}
+                      >
+                        Descargar PDF A4
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={exportandoPdf || procesando}
+                        onClick={() => void ejecutarPdfA4({ clase: 'FACTURA', factura }, 'IMPRIMIR')}
+                      >
+                        Imprimir PDF A4
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={procesando}
+                        onClick={() => abrirTicketTermico({ clase: 'FACTURA', factura })}
+                      >
+                        Ticket Térmico (58mm / 80mm)
+                      </Button>
+                      {serialDisponible && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          loading={imprimiendoEscPos}
+                          disabled={imprimiendoEscPos || procesando}
+                          onClick={() => void ejecutarImpresionEscPos({ clase: 'FACTURA', factura })}
+                        >
+                          Imprimir ESC/POS
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
+                  {ncActivasFlag && (
+                    <div className="pt-3 border-t border-emerald-200 dark:border-emerald-800/60 space-y-3">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">
+                        Nota de Crédito Asociada (CbteAsoc inmutable)
+                      </h4>
+
+                      {!ncEnCursoOAutorizada && (
+                        <div className="space-y-2.5">
+                          <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">
+                            Motivo de Nota de Crédito
+                            <input
+                              type="text"
+                              value={motivoNc}
+                              onChange={(e) => setMotivoNc(e.target.value)}
+                              disabled={procesando}
+                              className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-xs"
+                            />
+                          </label>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            loading={procesando}
+                            disabled={procesando}
+                            onClick={() => void handleEmitirNc(factura.operacion_id)}
+                          >
+                            Emitir Nota de Crédito ({factura.tipo_comprobante === 1 ? 'NC A' : factura.tipo_comprobante === 6 ? 'NC B' : 'NC C'})
+                          </Button>
+                        </div>
+                      )}
+
+                      {ncEnCursoOAutorizada && ncEnCursoOAutorizada.estado === 'ENVIO_INCIERTO' && (
+                        <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 space-y-2">
+                          <p className="text-xs text-amber-900 dark:text-amber-200">
+                            Nota de Crédito #{ncEnCursoOAutorizada.numero} en estado <strong>ENVIO_INCIERTO</strong>. Reemisión e impresión bloqueadas hasta conciliar.
+                          </p>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            loading={procesando}
+                            disabled={procesando}
+                            onClick={() => void handleConciliarNc(ncEnCursoOAutorizada.solicitud_id)}
+                          >
+                            Conciliar Nota de Crédito (FECompConsultar)
+                          </Button>
+                        </div>
+                      )}
+
+                      {ncEnCursoOAutorizada && ncEnCursoOAutorizada.estado === 'AUTORIZADA' && (
+                        <div className="p-3 rounded-lg bg-white/80 dark:bg-gray-800/80 border border-emerald-200 dark:border-emerald-800 text-xs space-y-2.5">
+                          <div>
+                            <strong>{nombreComprobante(ncEnCursoOAutorizada.tipo_comprobante)} #{String(ncEnCursoOAutorizada.numero).padStart(8, '0')}</strong> autorizada — CAE: <strong>{ncEnCursoOAutorizada.cae}</strong> (Vto: {ncEnCursoOAutorizada.cae_vencimiento})
+                          </div>
+
+                          {ncListaParaImprimir && (
+                            <div
+                              aria-label="Acciones de representación de nota de crédito"
+                              className="flex flex-wrap items-center gap-2"
+                            >
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="primary"
+                                loading={exportandoPdf}
+                                disabled={exportandoPdf || procesando}
+                                onClick={() =>
+                                  void ejecutarPdfA4({ clase: 'NC', nc: ncEnCursoOAutorizada }, 'DESCARGAR')
+                                }
+                              >
+                                Descargar PDF A4 (NC)
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={exportandoPdf || procesando}
+                                onClick={() =>
+                                  void ejecutarPdfA4({ clase: 'NC', nc: ncEnCursoOAutorizada }, 'IMPRIMIR')
+                                }
+                              >
+                                Imprimir PDF A4 (NC)
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={procesando}
+                                onClick={() => abrirTicketTermico({ clase: 'NC', nc: ncEnCursoOAutorizada })}
+                              >
+                                Ticket Térmico NC (58mm / 80mm)
+                              </Button>
+                              {serialDisponible && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  loading={imprimiendoEscPos}
+                                  disabled={imprimiendoEscPos || procesando}
+                                  onClick={() =>
+                                    void ejecutarImpresionEscPos({ clase: 'NC', nc: ncEnCursoOAutorizada })
+                                  }
+                                >
+                                  Imprimir ESC/POS (NC)
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Formulario de emisión de Factura (solo si no existe operación activa/incierta/autorizada) */}
+              {(!factura || factura.estado === 'RECHAZO_CORREGIDO') && (
+                <section
+                  aria-label="Emisión de factura electrónica"
+                  className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 space-y-3.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-gray-900 dark:text-white">
+                      Datos del Receptor · {nombreComprobante(tipoComprobanteSugerido)}
+                    </h3>
+                    <span className="text-[11px] text-gray-500">
+                      Umbral CF identificación: {umbralInfo.texto}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <label className="block font-medium text-gray-700 dark:text-gray-300">
+                      Condición IVA Receptor
+                      <select
+                        aria-label="Condición IVA Receptor"
+                        value={condicionReceptor}
+                        onChange={(e) => {
+                          const next = Number(e.target.value)
+                          setCondicionReceptor(next)
+                          if (next === 1) {
+                            setDocTipo(80)
+                            if (docNro === '0') setDocNro('')
+                          }
+                        }}
+                        disabled={!state.emisor.habilitado || state.incluye_recepcion_envases || procesando}
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+                      >
+                        <option value={5}>Consumidor Final (5)</option>
+                        <option value={6}>Responsable Monotributo (6)</option>
+                        <option value={4}>IVA Sujeto Exento (4)</option>
+                        {state.emisor.condicion_iva === 'RESPONSABLE_INSCRIPTO' && (
+                          <option value={1}>IVA Responsable Inscripto (1)</option>
+                        )}
+                      </select>
+                    </label>
+
+                    <label className="block font-medium text-gray-700 dark:text-gray-300">
+                      Tipo de Documento
+                      <select
+                        aria-label="Tipo de Documento Receptor"
+                        value={docTipo}
+                        onChange={(e) => {
+                          const next = Number(e.target.value) as 80 | 96 | 99
+                          setDocTipo(next)
+                          setDocNro(next === 99 ? '0' : '')
+                        }}
+                        disabled={!state.emisor.habilitado || state.incluye_recepcion_envases || procesando}
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+                      >
+                        <option value={99}>Sin identificar (99)</option>
+                        <option value={96}>DNI (96)</option>
+                        <option value={80}>CUIT (80)</option>
+                      </select>
+                    </label>
+
+                    <label className="block font-medium text-gray-700 dark:text-gray-300">
+                      Número de Documento
+                      <input
+                        aria-label="Número de Documento Receptor"
+                        type="text"
+                        inputMode="numeric"
+                        value={docTipo === 99 ? '0' : docNro}
+                        onChange={(e) => setDocNro(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                        disabled={docTipo === 99 || !state.emisor.habilitado || state.incluye_recepcion_envases || procesando}
+                        placeholder={docTipo === 80 ? '11 dígitos CUIT' : docTipo === 96 ? '7 u 8 dígitos DNI' : '0'}
+                        className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+                      />
+                    </label>
+                  </div>
+
+                  {validacionReceptorVivo && (
+                    <p role="alert" className="text-xs text-amber-800 dark:text-amber-300 font-medium">
+                      {validacionReceptorVivo}
+                    </p>
+                  )}
+
+                  <div className="flex justify-end pt-2">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      loading={procesando}
+                      disabled={
+                        procesando
+                        || !state.emisor.habilitado
+                        || state.incluye_recepcion_envases
+                        || Boolean(validacionReceptorVivo)
+                      }
+                      onClick={() => void handleEmitirFactura()}
+                    >
+                      Emitir {nombreComprobante(tipoComprobanteSugerido)}
+                    </Button>
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      </Modal>
+
+      {ticketTermicoActivo && (
+        <TicketReceiptModal
+          isOpen={Boolean(ticketTermicoActivo)}
+          onClose={() => setTicketTermicoActivo(null)}
+          ticket={ticketTermicoActivo}
+        />
+      )}
+    </>
   )
 }
