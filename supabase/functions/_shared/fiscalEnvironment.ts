@@ -34,7 +34,7 @@ export const FISCAL_ENVIRONMENTS: Readonly<Record<FiscalEnvironment, FiscalEnvir
     supabaseUrl: 'https://acoyfwwmhaeruciyedri.supabase.co',
     wsaaUrl: 'https://wsaahomo.afip.gov.ar/ws/services/LoginCms',
     wsfev1Url: 'https://wswhomo.afip.gov.ar/wsfev1/service.asmx',
-    wsaaExpectedSourceDn: 'CN=wsaa,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239',
+    wsaaExpectedSourceDn: 'CN=wsaahomo,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239',
     allowedOrigin: 'https://kiosco-app-staging.vercel.app',
     secretPrefix: 'ARCA_HOMO_',
     backendFlagName: 'ARCA_HOMO_BACKEND_ENABLED',

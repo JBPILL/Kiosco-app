@@ -24,7 +24,7 @@ it('NC descifra PKCS8 sintético, firma CMS y obtiene TA por transporte fijo des
     const cms = (await request.text()).match(/<in0>([^<]+)<\/in0>/)![1]
     const info = ContentInfo.fromBER(Uint8Array.from(atob(cms), c => c.charCodeAt(0))), signed = new SignedData({ schema: info.content })
     const tra = new TextDecoder().decode(signed.encapContentInfo.eContent!.getValue()), id = tra.match(/<uniqueId>(\d+)<\/uniqueId>/)![1]
-    const now = Date.now(), ticket = `<loginTicketResponse version="1.0"><header><source>CN=wsaa,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239</source><destination>SERIALNUMBER=CUIT 20123456786,CN=Kiosko Synthetic</destination><uniqueId>${id}</uniqueId><generationTime>${new Date(now - 30000).toISOString()}</generationTime><expirationTime>${new Date(now + 3600000).toISOString()}</expirationTime></header><credentials><token>SYNTHETIC_NC_TOKEN</token><sign>SYNTHETIC_NC_SIGN</sign></credentials></loginTicketResponse>`
+    const now = Date.now(), ticket = `<loginTicketResponse version="1.0"><header><source>CN=wsaahomo,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239</source><destination>SERIALNUMBER=CUIT 20123456786,CN=Kiosko Synthetic</destination><uniqueId>${id}</uniqueId><generationTime>${new Date(now - 30000).toISOString()}</generationTime><expirationTime>${new Date(now + 3600000).toISOString()}</expirationTime></header><credentials><token>SYNTHETIC_NC_TOKEN</token><sign>SYNTHETIC_NC_SIGN</sign></credentials></loginTicketResponse>`
     return new Response(`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><w:loginCmsResponse xmlns:w="http://wsaa.view.sua.dvadac.desein.afip.gov"><loginCmsReturn>${ticket.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</loginCmsReturn></w:loginCmsResponse></s:Body></s:Envelope>`, { headers: { 'Content-Type': 'text/xml' } })
   })
   const ticket = await createCreditWsaaTicketSource(async (value, signal) => {
@@ -50,4 +50,17 @@ it.each(['rechazado', 'abortado'] as const)('permiso NC %s después de firma imp
     if (mode === 'abortado') controller.abort(); else throw new Error('SYNTHETIC_LOST_ACK')
   })).rejects.toThrow('FISCAL_WSAA_NC_NO_CONFIRMADO')
   expect(fetcher).not.toHaveBeenCalled()
+})
+
+it('NC en HOMOLOGACION rechaza un TA con <source> CN=wsaa (producción) tras un único transporte', async () => {
+  const fetcher = vi.fn<typeof fetch>(async input => {
+    const request = input as Request
+    const cms = (await request.text()).match(/<in0>([^<]+)<\/in0>/)![1]
+    const info = ContentInfo.fromBER(Uint8Array.from(atob(cms), c => c.charCodeAt(0))), signed = new SignedData({ schema: info.content })
+    const tra = new TextDecoder().decode(signed.encapContentInfo.eContent!.getValue()), id = tra.match(/<uniqueId>(\d+)<\/uniqueId>/)![1]
+    const now = Date.now(), ticket = `<loginTicketResponse version="1.0"><header><source>CN=wsaa,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239</source><destination>SERIALNUMBER=CUIT 20123456786,CN=Kiosko Synthetic</destination><uniqueId>${id}</uniqueId><generationTime>${new Date(now - 30000).toISOString()}</generationTime><expirationTime>${new Date(now + 3600000).toISOString()}</expirationTime></header><credentials><token>SYNTHETIC_NC_TOKEN</token><sign>SYNTHETIC_NC_SIGN</sign></credentials></loginTicketResponse>`
+    return new Response(`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><w:loginCmsResponse xmlns:w="http://wsaa.view.sua.dvadac.desein.afip.gov"><loginCmsReturn>${ticket.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</loginCmsReturn></w:loginCmsResponse></s:Body></s:Envelope>`, { headers: { 'Content-Type': 'text/xml' } })
+  })
+  await expect(createCreditWsaaTicketSource(createPrivateCreditFiscalCustody(name => fixture.secrets[name]), fetcher)(binding(), new AbortController().signal, async () => undefined)).rejects.toThrow('FISCAL_WSAA_NC_NO_CONFIRMADO')
+  expect(fetcher).toHaveBeenCalledTimes(1)
 })

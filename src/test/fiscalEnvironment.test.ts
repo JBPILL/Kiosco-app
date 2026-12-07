@@ -24,12 +24,14 @@ describe('fiscalEnvironment: pines estrictos HOMOLOGACION vs PRODUCCION', () => 
     expect(FISCAL_ENVIRONMENTS.HOMOLOGACION.wsaaUrl).toBe('https://wsaahomo.afip.gov.ar/ws/services/LoginCms')
     expect(FISCAL_ENVIRONMENTS.HOMOLOGACION.wsfev1Url).toBe('https://wswhomo.afip.gov.ar/wsfev1/service.asmx')
     expect(FISCAL_ENVIRONMENTS.HOMOLOGACION.secretPrefix).toBe('ARCA_HOMO_')
+    expect(FISCAL_ENVIRONMENTS.HOMOLOGACION.wsaaExpectedSourceDn).toBe('CN=wsaahomo,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239')
     expect(FISCAL_ENVIRONMENTS.HOMOLOGACION.fixedIssuerCn).toBe('Computadores Test')
 
     expect(FISCAL_ENVIRONMENTS.PRODUCCION.supabaseRef).toBe('lllkjnqpltnwvxzphncr')
     expect(FISCAL_ENVIRONMENTS.PRODUCCION.wsaaUrl).toBe('https://wsaa.afip.gov.ar/ws/services/LoginCms')
     expect(FISCAL_ENVIRONMENTS.PRODUCCION.wsfev1Url).toBe('https://servicios1.afip.gov.ar/wsfev1/service.asmx')
     expect(FISCAL_ENVIRONMENTS.PRODUCCION.secretPrefix).toBe('ARCA_PROD_')
+    expect(FISCAL_ENVIRONMENTS.PRODUCCION.wsaaExpectedSourceDn).toBe('CN=wsaa,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239')
     expect(FISCAL_ENVIRONMENTS.PRODUCCION.fixedIssuerCn).toBeNull()
 
     const empty = () => undefined

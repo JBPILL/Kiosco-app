@@ -28,8 +28,9 @@ function timestamp(value:string):number {
 }
 /** Interpreta sólo SOAP/TA recibido por transporte privado autenticado por TLS.
  * El documento no está firmado por esta función; la confianza depende de ese canal. */
-export function decodeWsaaTicket(xml:string,expected:Pick<PreparedWsaaRequest,'uniqueId'|'destination'>,now=Date.now()):PrivateWsaaTicket {
+export function decodeWsaaTicket(xml:string,expected:Pick<PreparedWsaaRequest,'uniqueId'|'destination'>,now=Date.now(),environment:FiscalEnvironment='HOMOLOGACION'):PrivateWsaaTicket {
   try {
+    const expectedSource=normalizeWsaaDn(getFiscalEnvironmentProfile(environment).wsaaExpectedSourceDn)
     if(!Number.isSafeInteger(now)||!Number.isInteger(expected.uniqueId)||expected.uniqueId<1||expected.uniqueId>4294967295)return invalid()
     const root=parseFiscalXmlRoot(xml)
     if(root.localName!=='Envelope'||root.namespaceURI!==SOAP)return invalid()
@@ -49,7 +50,7 @@ export function decodeWsaaTicket(xml:string,expected:Pick<PreparedWsaaRequest,'u
     const uniqueId=scalar(header,'uniqueId')
     if(!/^\d{1,10}$/.test(uniqueId)||Number(uniqueId)!==expected.uniqueId
       ||normalizeWsaaDn(scalar(header,'destination'))!==expected.destination
-      ||normalizeWsaaDn(scalar(header,'source'))!==normalizeWsaaDn('CN=wsaa,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239'))return invalid()
+      ||normalizeWsaaDn(scalar(header,'source'))!==expectedSource)return invalid()
     const generated=timestamp(scalar(header,'generationTime')),expiresAt=timestamp(scalar(header,'expirationTime'))
     if(generated>now+60000||generated<now-43260000||expiresAt<=now||expiresAt<=generated||expiresAt>now+43260000)return invalid()
     const token=scalar(credentials,'token',true),sign=scalar(credentials,'sign',true)
@@ -91,7 +92,7 @@ export async function loginFiscalWsaa(
     }finally{void reader.cancel().catch(()=>{});reader.releaseLock()}
     const bytes=new Uint8Array(length);let offset=0
     for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
-    return decodeWsaaTicket(new TextDecoder('utf-8',{fatal:true}).decode(bytes),prepared)
+    return decodeWsaaTicket(new TextDecoder('utf-8',{fatal:true}).decode(bytes),prepared,Date.now(),environment)
   }catch{return invalid()}finally{
     if(timer)clearTimeout(timer);controller.abort();parent.removeEventListener('abort',abort)
     if(response?.body&&!response.body.locked)void response.body.cancel().catch(()=>{})
