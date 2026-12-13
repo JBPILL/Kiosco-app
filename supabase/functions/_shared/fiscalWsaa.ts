@@ -47,8 +47,8 @@ export function decodeWsaaTicket(xml:string,expected:Pick<PreparedWsaaRequest,'u
     const header=one(ticket,'header',true,'')!,credentials=one(ticket,'credentials',true,'')!
     schema(header,['source','destination','uniqueId','generationTime','expirationTime'],'')
     schema(credentials,['token','sign'],'')
-    const uniqueId=scalar(header,'uniqueId')
-    if(!/^\d{1,10}$/.test(uniqueId)||Number(uniqueId)!==expected.uniqueId
+    const uniqueId=scalar(header,'uniqueId'),ticketUniqueId=Number(uniqueId)
+    if(!/^[1-9]\d{0,9}$/.test(uniqueId)||!Number.isInteger(ticketUniqueId)||ticketUniqueId<1||ticketUniqueId>4294967295
       ||normalizeWsaaDn(scalar(header,'destination'))!==expected.destination
       ||normalizeWsaaDn(scalar(header,'source'))!==expectedSource)return invalid()
     const generated=timestamp(scalar(header,'generationTime')),expiresAt=timestamp(scalar(header,'expirationTime'))
