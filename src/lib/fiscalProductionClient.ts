@@ -49,6 +49,15 @@ export interface FiscalProductionFacturaState {
   qr_url?: string | null
 }
 
+export interface FiscalProductionCreditNoteApplication {
+  devolucion_id: string
+  sesion_caja_id: string
+  importe: string
+  reingresa_stock: boolean
+  egreso_caja_registrado: boolean
+  aplicado_en?: string | null
+}
+
 export interface FiscalProductionCreditNoteState {
   solicitud_id: string
   operacion_origen_id: string
@@ -72,6 +81,8 @@ export interface FiscalProductionCreditNoteState {
   cae?: string | null
   cae_vencimiento?: string | null
   qr_url?: string | null
+  aplicada_comercialmente?: boolean
+  aplicacion_comercial?: FiscalProductionCreditNoteApplication | null
 }
 
 export interface FiscalProductionSaleLine {
@@ -95,7 +106,10 @@ export interface FiscalProductionSaleState {
   total_venta: string
   lineas_venta?: FiscalProductionSaleLine[]
   pagos_venta?: FiscalProductionSalePayment[]
+  pago_integro_efectivo?: boolean
   incluye_recepcion_envases: boolean
+  tiene_devolucion_comercial?: boolean
+  actor_rol?: string
   emisor: FiscalProductionEmisorSummary
   parametros_vigentes: boolean
   condiciones_iva_receptor: Array<{ id: number; descripcion: string; comprobantes: number[] }>
@@ -128,6 +142,26 @@ export interface EmitirNotaCreditoProduccionInput {
   motivo?: string
 }
 
+export interface AplicarNotaCreditoProduccionInput {
+  solicitudId: string
+  sesionCajaId?: string | null
+  reingresaStock?: boolean
+  motivo?: 'CAMBIO_PRODUCTO' | 'FALLA_ROTURA' | 'VENCIDO' | 'ERROR_COBRO' | 'OTRO'
+  notas?: string | null
+}
+
+export interface ResultadoAplicacionNcProduccion {
+  estado: 'APLICACION_NC_REGISTRADA'
+  solicitud_id: string
+  devolucion_id: string
+  movimiento_caja_id: string | null
+  sesion_caja_id: string
+  importe: string
+  reingresa_stock: boolean
+  egreso_caja_registrado: boolean
+  idempotente: boolean
+}
+
 export interface FiscalProductionClient {
   consultarEstadoVenta: () => Promise<FiscalProductionSaleState>
   emitirFactura: (
@@ -137,6 +171,7 @@ export interface FiscalProductionClient {
   conciliarFactura: (operacionId: string) => Promise<FiscalProductionFacturaState>
   emitirNotaCredito: (entrada: EmitirNotaCreditoProduccionInput) => Promise<FiscalProductionCreditNoteState>
   conciliarNotaCredito: (solicitudId: string) => Promise<FiscalProductionCreditNoteState>
+  aplicarNotaCredito?: (entrada: AplicarNotaCreditoProduccionInput) => Promise<ResultadoAplicacionNcProduccion>
 }
 
 interface PendingIdsRecord {
@@ -343,6 +378,21 @@ export function createFiscalProductionClient(
         conciliacion_id: crypto.randomUUID(),
       })
       return res as unknown as FiscalProductionCreditNoteState
+    },
+
+    async aplicarNotaCredito(entrada) {
+      if (!notasCreditoFiscalProduccionActivas()) {
+        throw new Error('FISCAL_PRODUCCION_NC_DESHABILITADAS')
+      }
+      const res = await invokeEdge({
+        accion: 'APLICAR_NC',
+        solicitud_id: entrada.solicitudId,
+        sesion_caja_id: entrada.sesionCajaId ?? null,
+        reingresa_stock: entrada.reingresaStock ?? true,
+        motivo: entrada.motivo ?? 'OTRO',
+        notas: entrada.notas ?? null,
+      })
+      return res as unknown as ResultadoAplicacionNcProduccion
     },
   }
 }

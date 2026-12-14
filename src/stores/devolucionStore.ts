@@ -19,6 +19,7 @@ import type {
 } from '../types/database'
 import toast from 'react-hot-toast'
 import { errorDevolucionFueraDeAlcance, kioskoPilotStrictScopeActivo } from '../lib/kioskPilotScope'
+import { verificarFacturaProduccionParaDevolucion } from '../lib/pilotOperationHistory'
 
 export type VentaConDetalles = Venta & {
   detalles: (DetalleVenta & { producto?: Producto })[]
@@ -325,6 +326,23 @@ export const useDevolucionStore = create<DevolucionState>((set, get) => ({
 
     if (venta.estado === 'ANULADA') {
       return { success: false, error: 'No es posible procesar una devolución sobre una venta que ya fue anulada' }
+    }
+
+    if (venta.afip_cae) {
+      return {
+        success: false,
+        error: 'Este ticket tiene comprobante fiscal ARCA. Emití y aplicá una Nota de Crédito ARCA desde el comprobante fiscal.',
+      }
+    }
+    const checkProd = await verificarFacturaProduccionParaDevolucion(venta.id).catch(() => ({
+      tieneFacturaProduccion: false,
+      detalleComprobante: null,
+    }))
+    if (checkProd.tieneFacturaProduccion) {
+      return {
+        success: false,
+        error: 'Este ticket tiene comprobante fiscal ARCA emitido en Producción. Emití y aplicá una Nota de Crédito ARCA desde el comprobante fiscal.',
+      }
     }
 
     if (metodoReintegro === 'CUENTA_CORRIENTE') {

@@ -12,8 +12,11 @@ import {
 } from '../../lib/fiscalProductionRepresentation'
 import { imprimirTicketEscPosDirecto, isWebSerialSupported } from '../../lib/escposPrinter'
 import { getAnchoTicketGuardado } from '../../lib/ticketPreferences'
+import { useAuthStore } from '../../stores/authStore'
+import { useCajaStore } from '../../stores/cajaStore'
 import {
   createFiscalProductionClient,
+  type AplicarNotaCreditoProduccionInput,
   type EmitirFacturaProduccionInput,
   type FiscalProductionClient,
   type FiscalProductionCreditNoteState,
@@ -103,6 +106,18 @@ function traducirErrorProduccion(err: unknown, umbralTexto: string): string {
   if (msg.includes('FISCAL_ENVASES_REQUIERE_CRITERIO_CONFIRMADO')) {
     return 'Esta venta incluye recepción de envases retornables y permanece bloqueada hasta definición contable.'
   }
+  if (msg.includes('FISCAL_VENTA_CON_DEVOLUCION_COMERCIAL')) {
+    return 'Esta venta ya registra una devolución comercial y no puede facturarse por su importe original completo.'
+  }
+  if (msg.includes('FISCAL_PROD_NC_REQUIERE_CAJA_ABIERTA')) {
+    return 'Abrí una sesión de caja en este comercio antes de aplicar la Nota de Crédito en caja y stock.'
+  }
+  if (msg.includes('FISCAL_PROD_NC_PARCIAL_NO_ADMITE_REINGRESO_AUTOMATICO')) {
+    return 'Las Notas de Crédito parciales no admiten reingreso automático de stock; desmarcá el reingreso o ajustá el inventario manualmente.'
+  }
+  if (msg.includes('FISCAL_PROD_NC_NO_AUTORIZADA_PARA_APLICAR')) {
+    return 'Solo se puede aplicar comercialmente una Nota de Crédito autorizada con CAE confirmado.'
+  }
   if (msg.includes('EMISOR_FISCAL_NO_HABILITADO') || msg.includes('FISCAL_PROD_EMISOR_NO_HABILITADO')) {
     return 'La ficha fiscal del comercio no está habilitada por SuperAdmin o falta vincular el certificado SaaS delegado.'
   }
@@ -144,6 +159,10 @@ export function FiscalProductionDocumentPanel({
   const [docTipo, setDocTipo] = useState<80 | 96 | 99>(99)
   const [docNro, setDocNro] = useState<string>('0')
   const [motivoNc, setMotivoNc] = useState<string>('Anulación / devolución fiscal')
+  const [reingresaStockNc, setReingresaStockNc] = useState<boolean>(true)
+  const [motivoAplicacionNc, setMotivoAplicacionNc] = useState<NonNullable<AplicarNotaCreditoProduccionInput['motivo']>>('OTRO')
+  const usuarioRol = useAuthStore((s) => s.usuario?.rol)
+  const sesionCajaActiva = useCajaStore((s) => s.sesionActiva)
 
   const client = useMemo(() => {
     if (providedClient) return providedClient
@@ -374,6 +393,35 @@ export function FiscalProductionDocumentPanel({
     }
   }
 
+  const handleAplicarNc = async (solicitudId: string) => {
+    if (!client?.aplicarNotaCredito || inFlightRef.current || procesando) return
+    inFlightRef.current = true
+    setProcesando(true)
+    setError('')
+    try {
+      const sesionId =
+        sesionCajaActiva && sesionCajaActiva.kiosco_id === scope.kioskId
+          ? sesionCajaActiva.id
+          : null
+      await client.aplicarNotaCredito({
+        solicitudId,
+        sesionCajaId: sesionId,
+        reingresaStock: reingresaStockNc,
+        motivo: motivoAplicacionNc,
+        notas: motivoNc.trim() || null,
+      })
+      toast.success('Nota de Crédito aplicada en caja y stock.')
+      await cargarEstado()
+      onCommercialRecorded?.()
+    } catch (err) {
+      setError(traducirErrorProduccion(err, umbralInfo.texto))
+      await cargarEstado().catch(() => {})
+    } finally {
+      inFlightRef.current = false
+      setProcesando(false)
+    }
+  }
+
   const ejecutarPdfA4 = async (
     target: { clase: 'FACTURA'; factura: FiscalProductionFacturaState } | { clase: 'NC'; nc: FiscalProductionCreditNoteState },
     modoSalida: 'DESCARGAR' | 'IMPRIMIR',
@@ -456,6 +504,8 @@ export function FiscalProductionDocumentPanel({
   )
   const ncListaParaImprimir = esComprobanteProduccionAutorizadoConCae(ncEnCursoOAutorizada)
   const serialDisponible = isWebSerialSupported()
+  const tieneDevolucionComercial = Boolean(state?.tiene_devolucion_comercial)
+  const esDuenoEfectivo = (state?.actor_rol ?? usuarioRol) === 'DUEÑO'
 
   return (
     <>
@@ -525,6 +575,15 @@ export function FiscalProductionDocumentPanel({
                   className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200"
                 >
                   <strong>Venta con envases retornables bloqueada:</strong> Esta venta incluye recepción de envases retornables y no puede facturarse electrónicamente hasta confirmación del criterio contable. La venta comercial permanece intacta.
+                </div>
+              )}
+
+              {tieneDevolucionComercial && (!factura || factura.estado === 'RECHAZO_CORREGIDO') && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200"
+                >
+                  <strong>Venta con devolución comercial previa bloqueada:</strong> Este ticket ya registra una devolución comercial en efectivo y no puede facturarse por su importe original completo.
                 </div>
               )}
 
@@ -724,6 +783,84 @@ export function FiscalProductionDocumentPanel({
                               )}
                             </div>
                           )}
+
+                          {/* Aplicación comercial atómica en Caja y Stock (Brecha C) */}
+                          {ncEnCursoOAutorizada.aplicada_comercialmente || ncEnCursoOAutorizada.aplicacion_comercial ? (
+                            <div
+                              role="status"
+                              className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 space-y-0.5"
+                            >
+                              <p className="font-bold">
+                                Aplicada comercialmente en Caja y Stock
+                              </p>
+                              <p className="text-[11px]">
+                                Importe aplicado: ${ncEnCursoOAutorizada.aplicacion_comercial?.importe ?? ncEnCursoOAutorizada.importe}
+                                {' · '}
+                                {ncEnCursoOAutorizada.aplicacion_comercial?.reingresa_stock
+                                  ? 'Stock repuesto'
+                                  : 'Sin reingreso de stock'}
+                                {' · '}
+                                {ncEnCursoOAutorizada.aplicacion_comercial?.egreso_caja_registrado
+                                  ? 'Egreso registrado en caja'
+                                  : 'Sin movimiento de efectivo'}
+                              </p>
+                            </div>
+                          ) : (
+                            ncActivasFlag && client?.aplicarNotaCredito && (
+                              <div className="pt-2.5 border-t border-gray-200 dark:border-gray-700 space-y-2.5">
+                                <p className="font-semibold text-gray-800 dark:text-gray-100">
+                                  Aplicación comercial pendiente (Caja y Stock)
+                                </p>
+                                {!esDuenoEfectivo ? (
+                                  <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                                    Solo el usuario con rol Dueño puede aplicar comercialmente esta Nota de Crédito en caja y stock.
+                                  </p>
+                                ) : (
+                                  <div className="space-y-2">
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                                      <label className="inline-flex items-center gap-2 cursor-pointer">
+                                        <input
+                                          type="checkbox"
+                                          checked={reingresaStockNc}
+                                          onChange={(e) => setReingresaStockNc(e.target.checked)}
+                                          disabled={procesando}
+                                          className="h-4 w-4 accent-indigo-600"
+                                        />
+                                        <span>Reingresar unidades al stock disponible</span>
+                                      </label>
+                                      <select
+                                        aria-label="Motivo comercial de Nota de Crédito"
+                                        value={motivoAplicacionNc}
+                                        onChange={(e) =>
+                                          setMotivoAplicacionNc(
+                                            e.target.value as NonNullable<AplicarNotaCreditoProduccionInput['motivo']>,
+                                          )
+                                        }
+                                        disabled={procesando}
+                                        className="px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-xs"
+                                      >
+                                        <option value="OTRO">Anulación / devolución fiscal</option>
+                                        <option value="CAMBIO_PRODUCTO">Cambio de producto</option>
+                                        <option value="FALLA_ROTURA">Falla o rotura</option>
+                                        <option value="VENCIDO">Vencido</option>
+                                        <option value="ERROR_COBRO">Error de cobro</option>
+                                      </select>
+                                    </div>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="primary"
+                                      loading={procesando}
+                                      disabled={procesando}
+                                      onClick={() => void handleAplicarNc(ncEnCursoOAutorizada.solicitud_id)}
+                                    >
+                                      Aplicar NC en Caja y Stock
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          )}
                         </div>
                       )}
                     </div>
@@ -760,7 +897,7 @@ export function FiscalProductionDocumentPanel({
                             if (docNro === '0') setDocNro('')
                           }
                         }}
-                        disabled={!state.emisor.habilitado || state.incluye_recepcion_envases || procesando}
+                        disabled={!state.emisor.habilitado || state.incluye_recepcion_envases || tieneDevolucionComercial || procesando}
                         className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
                       >
                         <option value={5}>Consumidor Final (5)</option>
@@ -782,7 +919,7 @@ export function FiscalProductionDocumentPanel({
                           setDocTipo(next)
                           setDocNro(next === 99 ? '0' : '')
                         }}
-                        disabled={!state.emisor.habilitado || state.incluye_recepcion_envases || procesando}
+                        disabled={!state.emisor.habilitado || state.incluye_recepcion_envases || tieneDevolucionComercial || procesando}
                         className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
                       >
                         <option value={99}>Sin identificar (99)</option>
@@ -799,7 +936,7 @@ export function FiscalProductionDocumentPanel({
                         inputMode="numeric"
                         value={docTipo === 99 ? '0' : docNro}
                         onChange={(e) => setDocNro(e.target.value.replace(/\D/g, '').slice(0, 11))}
-                        disabled={docTipo === 99 || !state.emisor.habilitado || state.incluye_recepcion_envases || procesando}
+                        disabled={docTipo === 99 || !state.emisor.habilitado || state.incluye_recepcion_envases || tieneDevolucionComercial || procesando}
                         placeholder={docTipo === 80 ? '11 dígitos CUIT' : docTipo === 96 ? '7 u 8 dígitos DNI' : '0'}
                         className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
                       />
@@ -821,6 +958,7 @@ export function FiscalProductionDocumentPanel({
                         procesando
                         || !state.emisor.habilitado
                         || state.incluye_recepcion_envases
+                        || tieneDevolucionComercial
                         || Boolean(validacionReceptorVivo)
                       }
                       onClick={() => void handleEmitirFactura()}
