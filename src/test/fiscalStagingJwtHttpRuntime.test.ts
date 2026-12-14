@@ -63,8 +63,14 @@ it.skipIf(process.platform !== 'win32').each(['pwsh', 'powershell'])('%s real lo
       [IO.File]::WriteAllText(${quote(report)},(@{runtime=$PSVersionTable.PSVersion.ToString();responseType=$httpResponseType;legacyMethodPresent=$legacyMethodPresent;errorDetailsPresent=$errorDetailsPresent;statuses=@($observations.ToArray());boundaryBytes=4096;oversizeRejected=$tooLarge;invalidJsonRejected=$parseRejected}|ConvertTo-Json -Depth 5))
       Write-Host 'LOCAL_HTTP_RUNTIME_PASS external_network=false credentials=false'
     `, 'utf8')
+    const existingNoProxy = process.env.NO_PROXY || process.env.no_proxy || ''
+    const loopbackNoProxy = existingNoProxy ? `${existingNoProxy},127.0.0.1,localhost` : '127.0.0.1,localhost'
     const result = await new Promise<{ status: number | null; output: string }>((done, fail) => {
-      const child = spawn(runtime, ['-NoProfile', '-File', runner], { windowsHide: true, timeout: 45000 })
+      const child = spawn(runtime, ['-NoProfile', '-File', runner], {
+        windowsHide: true,
+        timeout: 45000,
+        env: { ...process.env, NO_PROXY: loopbackNoProxy, no_proxy: loopbackNoProxy },
+      })
       let output = ''
       child.stdout.on('data', data => { output += String(data) })
       child.stderr.on('data', data => { output += String(data) })
