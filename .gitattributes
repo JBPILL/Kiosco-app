@@ -1,6 +1,7 @@
 # Preserve SQL bytes already versioned in Git; avoid platform-dependent checksum drift.
 # No renormalization of existing SQL or historical documents.
 /supabase/bootstrap/**/*.sql -text
+/supabase/fiscal-production/*.sql text eol=lf
 /supabase_fase_comercial_suscripciones.sql -text
 
 # Reviewed restore plan hashes use deterministic UTF-8/LF on every checkout.

@@ -29,6 +29,11 @@
                       "order":  5,
                       "path":  "005_fiscal_production_emission_rpcs.sql",
                       "sha256":  "1df164c5edd2b95b159bfdc417ea9f427e66335b29436561ae52bc7e3de12372"
+                  },
+                  {
+                      "order":  6,
+                      "path":  "006_fiscal_production_returns_and_capabilities.sql",
+                      "sha256":  "a056244eb959d176feb499786dc91e9a74bdd86d0b435d9d8a8cc4648e129d84"
                   }
               ]
 }

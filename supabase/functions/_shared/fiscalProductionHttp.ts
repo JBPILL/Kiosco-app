@@ -11,11 +11,13 @@ import { createFiscalTicketCache } from './fiscalTicketCache.ts'
 import type { FiscalAuthClient } from './fiscalWorkerAuthorization.ts'
 import { parseFiscalJson } from './fiscalStrictJson.ts'
 import {
+  aplicarNotaCreditoComercialProduccion,
   conciliarFacturaProduccion,
   conciliarNotaCreditoProduccion,
   consultarEstadoVentaProduccion,
   emitirNotaCreditoProduccion,
   prepararYEmitirFacturaProduccion,
+  type ProductionApplyCreditNoteInput,
   type ProductionCreditNoteInput,
   type ProductionInvoiceInput,
 } from './fiscalProductionService.ts'
@@ -56,6 +58,14 @@ type ProductionCommand =
       accion: 'CONCILIAR_NC'
       solicitud_id: string
       conciliacion_id: string
+    }
+  | {
+      accion: 'APLICAR_NC'
+      solicitud_id: string
+      sesion_caja_id: string | null
+      reingresa_stock: boolean
+      motivo: ProductionApplyCreditNoteInput['motivo']
+      notas: string | null
     }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -153,6 +163,57 @@ async function parseProductionCommand(request: Request): Promise<ProductionComma
       conciliacion_id: obj.conciliacion_id.toLowerCase(),
     }
   }
+  if (obj.accion === 'APLICAR_NC' && isUuid(obj.solicitud_id)) {
+    const allowedKeys = new Set([
+      'accion',
+      'solicitud_id',
+      'sesion_caja_id',
+      'reingresa_stock',
+      'motivo',
+      'notas',
+    ])
+    if (keys.some((k) => !allowedKeys.has(k))) {
+      throw new Error('FISCAL_SOLICITUD_INVALIDA')
+    }
+    if (
+      obj.sesion_caja_id !== undefined
+      && obj.sesion_caja_id !== null
+      && !isUuid(obj.sesion_caja_id)
+    ) {
+      throw new Error('FISCAL_SOLICITUD_INVALIDA')
+    }
+    if (obj.reingresa_stock !== undefined && typeof obj.reingresa_stock !== 'boolean') {
+      throw new Error('FISCAL_SOLICITUD_INVALIDA')
+    }
+    const validMotivos = new Set([
+      'CAMBIO_PRODUCTO',
+      'FALLA_ROTURA',
+      'VENCIDO',
+      'ERROR_COBRO',
+      'OTRO',
+    ])
+    if (
+      obj.motivo !== undefined
+      && (typeof obj.motivo !== 'string' || !validMotivos.has(obj.motivo))
+    ) {
+      throw new Error('FISCAL_SOLICITUD_INVALIDA')
+    }
+    if (
+      obj.notas !== undefined
+      && obj.notas !== null
+      && (typeof obj.notas !== 'string' || obj.notas.length > 1000)
+    ) {
+      throw new Error('FISCAL_SOLICITUD_INVALIDA')
+    }
+    return {
+      accion: 'APLICAR_NC',
+      solicitud_id: obj.solicitud_id.toLowerCase(),
+      sesion_caja_id: typeof obj.sesion_caja_id === 'string' ? obj.sesion_caja_id.toLowerCase() : null,
+      reingresa_stock: obj.reingresa_stock ?? true,
+      motivo: (obj.motivo as ProductionApplyCreditNoteInput['motivo']) ?? 'OTRO',
+      notas: typeof obj.notas === 'string' ? obj.notas : null,
+    }
+  }
 
   throw new Error('FISCAL_SOLICITUD_INVALIDA')
 }
@@ -167,6 +228,9 @@ function mapKnownFiscalError(err: unknown): { codigo: string; status: number } {
   }
   if (msg.includes('FISCAL_ENVASES_REQUIERE_CRITERIO_CONFIRMADO')) {
     return { codigo: 'FISCAL_ENVASES_REQUIERE_CRITERIO_CONFIRMADO', status: 422 }
+  }
+  if (msg.includes('FISCAL_VENTA_CON_DEVOLUCION_COMERCIAL')) {
+    return { codigo: 'FISCAL_VENTA_CON_DEVOLUCION_COMERCIAL', status: 422 }
   }
   if (msg.includes('FISCAL_PROD_EMISOR_NO_HABILITADO') || msg.includes('FISCAL_PROD_ACCESO_NO_AUTORIZADO')) {
     return { codigo: 'EMISOR_FISCAL_NO_HABILITADO', status: 403 }
@@ -265,6 +329,9 @@ export function createFiscalProductionHttpHandler(
     if (cmd.accion === 'EMITIR_NC' && (!ncHabilitadas || !conciliacionHabilitada)) {
       return json({ codigo: 'NOTAS_CREDITO_PRODUCCION_NO_HABILITADAS', entorno: 'PRODUCCION' }, 503)
     }
+    if (cmd.accion === 'APLICAR_NC' && !ncHabilitadas) {
+      return json({ codigo: 'NOTAS_CREDITO_PRODUCCION_NO_HABILITADAS', entorno: 'PRODUCCION' }, 503)
+    }
 
     try {
       const admin = deps.createAdmin(profile.supabaseUrl)
@@ -356,6 +423,17 @@ export function createFiscalProductionHttpHandler(
           intentoId: cmd.intento_id,
           conciliacionId: cmd.conciliacion_id,
           entrada: cmd.entrada,
+        })
+        return json({ version: 1, entorno: 'PRODUCCION', resultado })
+      }
+
+      if (cmd.accion === 'APLICAR_NC') {
+        const resultado = await aplicarNotaCreditoComercialProduccion(ctx, actorAuthId, {
+          solicitudId: cmd.solicitud_id,
+          sesionCajaId: cmd.sesion_caja_id,
+          reingresaStock: cmd.reingresa_stock,
+          motivo: cmd.motivo,
+          notas: cmd.notas,
         })
         return json({ version: 1, entorno: 'PRODUCCION', resultado })
       }
