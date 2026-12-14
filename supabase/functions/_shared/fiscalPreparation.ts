@@ -4,6 +4,7 @@ import { freezeFiscalRequest } from './fiscalReconciliation.ts'
 import type { FiscalRequestData, FrozenFiscalRequest } from './fiscalReconciliation.ts'
 import type { FiscalPreparationContext, FiscalPreparationInput, FiscalIssuerCondition } from './fiscalPreparationContract.ts'
 import { verifyFiscalEmissionRequest } from './fiscalEmissionContract.ts'
+import { validateConsumidorFinalIdentification } from './fiscalConsumerThreshold.ts'
 
 const fail=():never=>{throw new Error('FISCAL_DATOS_EXPLICITOS_INVALIDOS')}
 function object(value:unknown,keys:readonly string[]):Record<string,unknown> {
@@ -20,10 +21,13 @@ export interface PreparedFiscalData {
  version:1;venta_id:string;condicionEmisor:FiscalIssuerCondition;revision_parametros:number
  datos:Readonly<Omit<FiscalRequestData,'numero'>>;canonico:string;sha256:string
 }
+export interface PrepareFiscalDataOptions {
+ rawThresholdArs?: string | null
+}
 /** Sin fechas, IVA, punto, receptor ni importes fiscales por defecto. No reserva
  * numeración ni toca red. El número 1 sólo valida la forma del contrato existente;
  * se elimina antes de calcular el hash de preparación, nunca se persiste/emite. */
-export async function prepareFiscalData(context:FiscalPreparationContext,input:unknown):Promise<Readonly<PreparedFiscalData>> {
+export async function prepareFiscalData(context:FiscalPreparationContext,input:unknown,options?:PrepareFiscalDataOptions):Promise<Readonly<PreparedFiscalData>> {
  context=validateFiscalPreparationContext(context)
  if(context.incluye_recepcion_envases)throw new Error('FISCAL_ENVASES_REQUIERE_CRITERIO_CONFIRMADO')
  const root=object(input,['condicionEmisor','datos'])
@@ -35,6 +39,13 @@ export async function prepareFiscalData(context:FiscalPreparationContext,input:u
  if(!Array.isArray(datos.iva)||datos.iva.some(v=>!v||typeof v!=='object'||!context.alicuotas.some(a=>a.id===(v as Record<string,unknown>).id)))return fail()
  const frozen=await freezeFiscalRequest({version:1,entorno:'HOMOLOGACION',cuitEmisor:context.cuit_emisor,puntoVenta:context.punto_venta,numero:1,
   ...datos,importes:{...amounts,total:context.total}})
+ validateConsumidorFinalIdentification({
+  condicionIvaReceptor:frozen.solicitud.condicionIvaReceptor,
+  tipoDocumento:frozen.solicitud.tipoDocumento,
+  numeroDocumento:frozen.solicitud.numeroDocumento,
+  importeTotalCentavos:frozen.solicitud.importes.total,
+  rawThresholdArs:options?.rawThresholdArs,
+ })
  await verifyFiscalEmissionRequest(frozen)
  // En C el total de la operación se informa en neto, no en no gravado/exento.
  if(frozen.solicitud.tipoComprobante===11&&(frozen.solicitud.importes.noGravado!=='0.00'||frozen.solicitud.importes.exento!=='0.00'))return fail()

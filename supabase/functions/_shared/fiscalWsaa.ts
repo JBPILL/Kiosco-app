@@ -5,6 +5,8 @@ import { prepareWsaaRequest } from './fiscalWsaaCms.ts'
 import type { PrivateFiscalSigner, PreparedWsaaRequest } from './fiscalWsaaCms.ts'
 import type { PrivateWsaaTicket, WsaaTicketEnvelope } from './fiscalTicketCache.ts'
 import type { FiscalWorkerBinding } from './fiscalWorkerAuthorization.ts'
+import { assertFiscalEndpointUrlMatchesEnvironment, getFiscalEnvironmentProfile } from './fiscalEnvironment.ts'
+import type { FiscalEnvironment, FiscalProductionCaExpectation } from './fiscalEnvironment.ts'
 
 const SOAP='http://schemas.xmlsoap.org/soap/envelope/',WSAA='http://wsaa.view.sua.dvadac.desein.afip.gov'
 const invalid=():never=>{throw new Error('FISCAL_WSAA_NO_CONFIRMADO')}
@@ -26,8 +28,9 @@ function timestamp(value:string):number {
 }
 /** Interpreta sólo SOAP/TA recibido por transporte privado autenticado por TLS.
  * El documento no está firmado por esta función; la confianza depende de ese canal. */
-export function decodeWsaaTicket(xml:string,expected:Pick<PreparedWsaaRequest,'uniqueId'|'destination'>,now=Date.now()):PrivateWsaaTicket {
+export function decodeWsaaTicket(xml:string,expected:Pick<PreparedWsaaRequest,'uniqueId'|'destination'>,now=Date.now(),environment:FiscalEnvironment='HOMOLOGACION'):PrivateWsaaTicket {
   try {
+    const expectedSource=normalizeWsaaDn(getFiscalEnvironmentProfile(environment).wsaaExpectedSourceDn)
     if(!Number.isSafeInteger(now)||!Number.isInteger(expected.uniqueId)||expected.uniqueId<1||expected.uniqueId>4294967295)return invalid()
     const root=parseFiscalXmlRoot(xml)
     if(root.localName!=='Envelope'||root.namespaceURI!==SOAP)return invalid()
@@ -44,10 +47,10 @@ export function decodeWsaaTicket(xml:string,expected:Pick<PreparedWsaaRequest,'u
     const header=one(ticket,'header',true,'')!,credentials=one(ticket,'credentials',true,'')!
     schema(header,['source','destination','uniqueId','generationTime','expirationTime'],'')
     schema(credentials,['token','sign'],'')
-    const uniqueId=scalar(header,'uniqueId')
-    if(!/^\d{1,10}$/.test(uniqueId)||Number(uniqueId)!==expected.uniqueId
+    const uniqueId=scalar(header,'uniqueId'),ticketUniqueId=Number(uniqueId)
+    if(!/^[1-9]\d{0,9}$/.test(uniqueId)||!Number.isInteger(ticketUniqueId)||ticketUniqueId<1||ticketUniqueId>4294967295
       ||normalizeWsaaDn(scalar(header,'destination'))!==expected.destination
-      ||normalizeWsaaDn(scalar(header,'source'))!==normalizeWsaaDn('CN=wsaa,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239'))return invalid()
+      ||normalizeWsaaDn(scalar(header,'source'))!==expectedSource)return invalid()
     const generated=timestamp(scalar(header,'generationTime')),expiresAt=timestamp(scalar(header,'expirationTime'))
     if(generated>now+60000||generated<now-43260000||expiresAt<=now||expiresAt<=generated||expiresAt>now+43260000)return invalid()
     const token=scalar(credentials,'token',true),sign=scalar(credentials,'sign',true)
@@ -61,14 +64,22 @@ function base64(bytes:Uint8Array):string {
   let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte)
   return btoa(binary)
 }
-export async function loginFiscalWsaa(prepared:PreparedWsaaRequest,fetcher:typeof fetch,parent:AbortSignal,timeoutMs=15000):Promise<PrivateWsaaTicket> {
+export async function loginFiscalWsaa(
+  prepared:PreparedWsaaRequest,
+  fetcher:typeof fetch,
+  parent:AbortSignal,
+  timeoutMs=15000,
+  environment:FiscalEnvironment='HOMOLOGACION',
+):Promise<PrivateWsaaTicket> {
   const controller=new AbortController(),abort=()=>controller.abort()
   let timer:ReturnType<typeof setTimeout>|undefined,response:Response|undefined
   try {
+    const profile=getFiscalEnvironmentProfile(environment)
+    const wsaaUrl=assertFiscalEndpointUrlMatchesEnvironment(environment,'WSAA',profile.wsaaUrl)
     if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>40000||parent.aborted)return invalid()
     parent.addEventListener('abort',abort,{once:true});timer=setTimeout(abort,timeoutMs)
     const cms=base64(prepared.cmsDer)
-    const request=new Request('https://wsaahomo.afip.gov.ar/ws/services/LoginCms',{method:'POST',redirect:'error',signal:controller.signal,
+    const request=new Request(wsaaUrl,{method:'POST',redirect:'error',signal:controller.signal,
       headers:{'Content-Type':'text/xml; charset=utf-8',SOAPAction:'""'},
       body:`<s:Envelope xmlns:s="${SOAP}"><s:Body><w:loginCms xmlns:w="${WSAA}"><in0>${cms}</in0></w:loginCms></s:Body></s:Envelope>`})
     response=await deadline(fetcher(request),controller.signal)
@@ -81,7 +92,7 @@ export async function loginFiscalWsaa(prepared:PreparedWsaaRequest,fetcher:typeo
     }finally{void reader.cancel().catch(()=>{});reader.releaseLock()}
     const bytes=new Uint8Array(length);let offset=0
     for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
-    return decodeWsaaTicket(new TextDecoder('utf-8',{fatal:true}).decode(bytes),prepared)
+    return decodeWsaaTicket(new TextDecoder('utf-8',{fatal:true}).decode(bytes),prepared,Date.now(),environment)
   }catch{return invalid()}finally{
     if(timer)clearTimeout(timer);controller.abort();parent.removeEventListener('abort',abort)
     if(response?.body&&!response.body.locked)void response.body.cancel().catch(()=>{})
@@ -91,18 +102,28 @@ export type PrivateFiscalCustody=(binding:Readonly<FiscalWorkerBinding>,signal:A
 export type GuardedWsaaTicketLoader=(binding:Readonly<FiscalWorkerBinding>,signal:AbortSignal,beforeSend:()=>Promise<void>)=>Promise<WsaaTicketEnvelope>
 /** Integrar sólo después del gate Auth y del permiso único de renovación TA.
  * No lee filesystem/.env y no tiene fallback de certificado ni de entorno. */
-export function createWsaaTicketSource(custody:PrivateFiscalCustody,fetcher:typeof fetch):GuardedWsaaTicketLoader {
+export function createWsaaTicketSource(
+  custody:PrivateFiscalCustody,
+  fetcher:typeof fetch,
+  options?:{environment?:FiscalEnvironment;caExpectation?:FiscalProductionCaExpectation},
+):GuardedWsaaTicketLoader {
+  const environment=options?.environment??'HOMOLOGACION'
   return async(binding,signal,beforeSend)=>{
     try {
-      if(signal.aborted||binding.entorno!=='HOMOLOGACION'||binding.servicio!=='wsfe')return invalid()
+      if(signal.aborted||binding.entorno!==environment||binding.servicio!=='wsfe')return invalid()
       const material=await deadline(custody(binding,signal),signal)
-      const prepared=await deadline(prepareWsaaRequest(material,{credentialId:binding.credencial_id,certificateSha256:binding.certificado_sha256}),signal)
+      const prepared=await deadline(prepareWsaaRequest(material,{
+        credentialId:binding.credencial_id,
+        certificateSha256:binding.certificado_sha256,
+        environment,
+        caExpectation:options?.caExpectation,
+      }),signal)
       // La autorización durable se obtiene después de preparar/firma y antes
       // de cualquier transporte. Un ACK perdido nunca concede otro envío.
       await beforeSend()
       if(signal.aborted)return invalid()
-      const ticket=await loginFiscalWsaa(prepared,fetcher,signal)
-      return Object.freeze(Object.defineProperties({entorno:'HOMOLOGACION',servicio:'wsfe',cuitEmisor:binding.cuit_emisor,
+      const ticket=await loginFiscalWsaa(prepared,fetcher,signal,15000,environment)
+      return Object.freeze(Object.defineProperties({entorno:environment,servicio:'wsfe',cuitEmisor:binding.cuit_emisor,
         credencialId:binding.credencial_id,certificadoSha256:binding.certificado_sha256,expiresAt:ticket.expiresAt},{
         token:{value:ticket.token,enumerable:false},sign:{value:ticket.sign,enumerable:false}})) as WsaaTicketEnvelope
     }catch{return invalid()}

@@ -36,7 +36,7 @@ function createPurposeWsaaSource<B extends {credencial_id:string;certificado_sha
       const prepared = await withFiscalDeadline(prepareWsaaRequest(material, { credentialId: binding.credencial_id, certificateSha256: binding.certificado_sha256 }), signal)
       await beforeSend()
       if (signal.aborted) return fail()
-      const ticket = await loginFiscalWsaa(prepared, fetcher, signal)
+      const ticket = await loginFiscalWsaa(prepared, fetcher, signal, 15000, 'HOMOLOGACION')
       const result: WsaaTicketEnvelope = { entorno: 'HOMOLOGACION', servicio: 'wsfe', cuitEmisor: binding.cuit_emisor,
         credencialId: binding.credencial_id, certificadoSha256: binding.certificado_sha256, expiresAt: ticket.expiresAt, token: ticket.token, sign: ticket.sign }
       Object.defineProperties(result, { token: { enumerable: false, writable: false }, sign: { enumerable: false, writable: false } })

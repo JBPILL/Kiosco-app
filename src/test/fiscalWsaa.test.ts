@@ -7,20 +7,23 @@ import type { FiscalWorkerBinding } from '../../supabase/functions/_shared/fisca
 
 const now=Date.now(),destination='SERIALNUMBER=CUIT 20123456786,CN=Kiosko Synthetic'
 const expected={uniqueId:123,destination:normalizeWsaaDn(destination)}
-const inner=(id=123)=>`<loginTicketResponse version="1.0"><header><source>CN=wsaa,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239</source><destination>${destination}</destination><uniqueId>${id}</uniqueId><generationTime>${new Date(now-30000).toISOString()}</generationTime><expirationTime>${new Date(now+3600000).toISOString()}</expirationTime></header><credentials><token>SYNTHETIC_TOKEN</token><sign>SYNTHETIC_SIGN</sign></credentials></loginTicketResponse>`
+const inner=(id:number|string=123)=>`<loginTicketResponse version="1.0"><header><source>CN=wsaahomo,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239</source><destination>${destination}</destination><uniqueId>${id}</uniqueId><generationTime>${new Date(now-30000).toISOString()}</generationTime><expirationTime>${new Date(now+3600000).toISOString()}</expirationTime></header><credentials><token>SYNTHETIC_TOKEN</token><sign>SYNTHETIC_SIGN</sign></credentials></loginTicketResponse>`
 const escape=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
 const soap=(value=inner())=>`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><w:loginCmsResponse xmlns:w="http://wsaa.view.sua.dvadac.desein.afip.gov"><loginCmsReturn>${escape(value)}</loginCmsReturn></w:loginCmsResponse></s:Body></s:Envelope>`
 const response=(value=soap(),status=200)=>new Response(value,{status,headers:{'Content-Type':'text/xml'}})
 let signer:Awaited<ReturnType<typeof syntheticFiscalSigner>>
 beforeAll(async()=>{signer=await syntheticFiscalSigner()})
 afterEach(()=>vi.useRealTimers())
-it('lee TA ligado a uniqueId, DN y fechas sin serializar credenciales',()=>{
+it('lee TA con uniqueId uint32 asignado por WSAA, DN y fechas sin serializar credenciales',()=>{
   const ticket=decodeWsaaTicket(soap(),expected,now)
   expect(ticket.token).toBe('SYNTHETIC_TOKEN');expect(JSON.stringify(ticket)).not.toContain('SYNTHETIC')
+  const serverAssigned=decodeWsaaTicket(soap(inner(874937499)),{uniqueId:1526942626,destination:expected.destination},now,'HOMOLOGACION')
+  expect(serverAssigned.token).toBe('SYNTHETIC_TOKEN')
 })
 it.each([
-  ()=>soap(inner(124)),()=>soap(inner().replace('CUIT 20123456786','CUIT 30123456789')),
-  ()=>soap(inner().replace('CN=wsaa','CN=otro')),()=>soap(inner().replace('SYNTHETIC_SIGN','')),
+  ()=>soap(inner(0)),()=>soap(inner('0123')),()=>soap(inner(4294967296)),()=>soap(inner('-1')),()=>soap(inner('abc')),
+  ()=>soap(inner().replace('CUIT 20123456786','CUIT 30123456789')),
+  ()=>soap(inner().replace('CN=wsaahomo','CN=otro')),()=>soap(inner().replace('SYNTHETIC_SIGN','')),
   ()=>soap(inner().replace('<sign>','<extra/><sign>')),
   ()=>soap(inner().replace('</credentials>','<token>duplicate</token></credentials>')),
   ()=>soap(inner().replace(new Date(now+3600000).toISOString(),'2026-02-30T12:00:00Z')),
@@ -34,6 +37,31 @@ it.each([
   ()=>'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultstring>SYNTHETIC_PRIVATE</faultstring></s:Fault></s:Body></s:Envelope>',
 ])('rechaza respuesta incoherente o ambigua %#',make=>{
   expect(()=>decodeWsaaTicket(make(),expected,now)).toThrow('FISCAL_WSAA_NO_CONFIRMADO')
+})
+const HOMO_SOURCE='CN=wsaahomo,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239'
+const PROD_SOURCE='CN=wsaa,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239'
+const withSource=(source:string)=>inner().replace(HOMO_SOURCE,source)
+it('HOMOLOGACION acepta CN=wsaahomo (incluido el espaciado real de ARCA) y rechaza CN=wsaa',()=>{
+  expect(decodeWsaaTicket(soap(withSource(HOMO_SOURCE)),expected,now,'HOMOLOGACION').token).toBe('SYNTHETIC_TOKEN')
+  expect(decodeWsaaTicket(soap(withSource('CN=wsaahomo, O=AFIP, C=AR, SERIALNUMBER=CUIT 33693450239')),expected,now,'HOMOLOGACION').token).toBe('SYNTHETIC_TOKEN')
+  expect(decodeWsaaTicket(soap(withSource(HOMO_SOURCE)),expected,now).token).toBe('SYNTHETIC_TOKEN')
+  expect(()=>decodeWsaaTicket(soap(withSource(PROD_SOURCE)),expected,now,'HOMOLOGACION')).toThrow('FISCAL_WSAA_NO_CONFIRMADO')
+  expect(()=>decodeWsaaTicket(soap(withSource(PROD_SOURCE)),expected,now)).toThrow('FISCAL_WSAA_NO_CONFIRMADO')
+})
+it('PRODUCCION acepta CN=wsaa y rechaza CN=wsaahomo',()=>{
+  expect(decodeWsaaTicket(soap(withSource(PROD_SOURCE)),expected,now,'PRODUCCION').token).toBe('SYNTHETIC_TOKEN')
+  expect(()=>decodeWsaaTicket(soap(withSource(HOMO_SOURCE)),expected,now,'PRODUCCION')).toThrow('FISCAL_WSAA_NO_CONFIRMADO')
+})
+it.each([
+  ['HOMOLOGACION','https://wsaahomo.afip.gov.ar/ws/services/LoginCms',HOMO_SOURCE,PROD_SOURCE],
+  ['PRODUCCION','https://wsaa.afip.gov.ar/ws/services/LoginCms',PROD_SOURCE,HOMO_SOURCE],
+] as const)('loginFiscalWsaa %s fija el <source> esperado por entorno',async(environment,url,accepted,rejected)=>{
+  const seen:string[]=[]
+  const make=(source:string):typeof fetch=>async request=>{seen.push((request as Request).url);return response(soap(withSource(source)))}
+  const ok=await loginFiscalWsaa({...expected,cmsDer:new Uint8Array([1])},make(accepted),new AbortController().signal,15000,environment)
+  expect(ok.token).toBe('SYNTHETIC_TOKEN')
+  await expect(loginFiscalWsaa({...expected,cmsDer:new Uint8Array([1])},make(rejected),new AbortController().signal,15000,environment)).rejects.toThrow('FISCAL_WSAA_NO_CONFIRMADO')
+  expect(seen).toEqual([url,url])
 })
 it('transporte fijo sin redirecciones, sin reintento y con SOAPAction vacío',async()=>{
   const fetcher=vi.fn<typeof fetch>(async request=>{

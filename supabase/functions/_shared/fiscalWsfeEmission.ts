@@ -9,8 +9,10 @@ import type { PrivateWsaaTicket } from './fiscalTicketCache.ts'
 import type { FiscalEmissionReceipt } from './fiscalEmissionReceipt.ts'
 export type { FiscalEmissionReceipt } from './fiscalEmissionReceipt.ts'
 import { parseFiscalXmlRoot, fiscalXmlSchema as schema, fiscalXmlOne as one, fiscalXmlChildren as children, withFiscalDeadline as deadline } from './fiscalVoucherXml.ts'
+import { assertFiscalEndpointUrlMatchesEnvironment, getFiscalEnvironmentProfile } from './fiscalEnvironment.ts'
+import type { FiscalEnvironment } from './fiscalEnvironment.ts'
 
-const SOAP='http://schemas.xmlsoap.org/soap/envelope/',WSFE='http://ar.gov.afip.dif.FEV1/',URL='https://wswhomo.afip.gov.ar/wsfev1/service.asmx'
+const SOAP='http://schemas.xmlsoap.org/soap/envelope/',WSFE='http://ar.gov.afip.dif.FEV1/'
 const fail=():never=>{throw new Error('FISCAL_WSFE_NO_CONFIRMADO')}
 function series(input:unknown):Readonly<FiscalSeries> {const value=normalizeFiscalSeries(input);if(value.puntoVenta>99998)return fail();return value}
 function field(parent:XmlElement,name:string,required=true):string {
@@ -39,19 +41,21 @@ function result(xml:string,action:string):XmlElement {
   schema(body,[action+'Response']);const response=one(body,action+'Response')!
   schema(response,[action+'Result']);return one(response,action+'Result')!
 }
-function request(action:'FECompUltimoAutorizado'|'FECAESolicitar',payload:string):Request {
-  return new Request(URL,{method:'POST',redirect:'error',headers:{'Content-Type':'text/xml; charset=utf-8',SOAPAction:'"'+WSFE+action+'"'},
+function request(action:'FECompUltimoAutorizado'|'FECAESolicitar',payload:string,environment:FiscalEnvironment='HOMOLOGACION'):Request {
+  const endpoint=assertFiscalEndpointUrlMatchesEnvironment(environment,'WSFEV1',getFiscalEnvironmentProfile(environment).wsfev1Url)
+  return new Request(endpoint,{method:'POST',redirect:'error',headers:{'Content-Type':'text/xml; charset=utf-8',SOAPAction:'"'+WSFE+action+'"'},
     body:`<s:Envelope xmlns:s="${SOAP}"><s:Body><${action} xmlns="${WSFE}">${payload}</${action}></s:Body></s:Envelope>`})
 }
-async function post(req:Request,fetcher:typeof fetch,timeoutMs:number,expiresAt:number,beforeSend?:()=>Promise<void>,purpose:'EMISION_NUMERACION'|'CONSULTA'|'ENVIO_NC'='EMISION_NUMERACION',parentSignal?:AbortSignal):Promise<string> {
+async function post(req:Request,fetcher:typeof fetch,timeoutMs:number,expiresAt:number,beforeSend?:()=>Promise<void>,purpose:'EMISION_NUMERACION'|'CONSULTA'|'ENVIO_NC'='EMISION_NUMERACION',parentSignal?:AbortSignal,environment:FiscalEnvironment='HOMOLOGACION'):Promise<string> {
   const controller=new AbortController();let response:Response|undefined
   if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>40000)return fail()
+  const expectedUrl=assertFiscalEndpointUrlMatchesEnvironment(environment,'WSFEV1',getFiscalEnvironmentProfile(environment).wsfev1Url)
   const abortParent=()=>controller.abort()
   if(parentSignal?.aborted)return fail()
   parentSignal?.addEventListener('abort',abortParent,{once:true})
   const timer=setTimeout(()=>controller.abort(),timeoutMs)
   try {
-    if(req.url!==URL||req.method!=='POST'||req.redirect!=='error'
+    if(req.url!==expectedUrl||req.method!=='POST'||req.redirect!=='error'
       ||!(purpose==='CONSULTA'?[`"${WSFE}FECompConsultar"`]:purpose==='ENVIO_NC'?[`"${WSFE}FECAESolicitar"`]:[`"${WSFE}FECompUltimoAutorizado"`,`"${WSFE}FECAESolicitar"`]).includes(req.headers.get('SOAPAction')??''))return fail()
     if(beforeSend)await deadline(beforeSend(),controller.signal)
     if(controller.signal.aborted||expiresAt<=Date.now()+15000)return fail()
@@ -66,19 +70,19 @@ async function post(req:Request,fetcher:typeof fetch,timeoutMs:number,expiresAt:
   }catch{return fail()}finally{clearTimeout(timer);parentSignal?.removeEventListener('abort',abortParent);controller.abort();if(response?.body&&!response.body.locked)void response.body.cancel().catch(()=>{})}
 }
 // Transporte privado compartido; no es una acción HTTP pública ni un permiso.
-export async function postPrivateFiscalWsfe(req:Request,fetcher:typeof fetch,timeoutMs:number,expiresAt:number,beforeSend?:()=>Promise<void>,signal?:AbortSignal):Promise<string> {
- return post(req,fetcher,timeoutMs,expiresAt,beforeSend,'EMISION_NUMERACION',signal)
+export async function postPrivateFiscalWsfe(req:Request,fetcher:typeof fetch,timeoutMs:number,expiresAt:number,beforeSend?:()=>Promise<void>,signal?:AbortSignal,environment:FiscalEnvironment='HOMOLOGACION'):Promise<string> {
+ return post(req,fetcher,timeoutMs,expiresAt,beforeSend,'EMISION_NUMERACION',signal,environment)
 }
 /** Transporte exclusivo de consulta; no amplía acciones del adaptador de envío. */
-export async function postPrivateFiscalCreditQuery(req:Request,fetcher:typeof fetch,timeoutMs:number,expiresAt:number,beforeSend:()=>Promise<void>,signal:AbortSignal):Promise<string> {
+export async function postPrivateFiscalCreditQuery(req:Request,fetcher:typeof fetch,timeoutMs:number,expiresAt:number,beforeSend:()=>Promise<void>,signal:AbortSignal,environment:FiscalEnvironment='HOMOLOGACION'):Promise<string> {
  if(typeof beforeSend!=='function'||!signal||signal.aborted)return fail()
- return post(req,fetcher,timeoutMs,expiresAt,beforeSend,'CONSULTA',signal)
+ return post(req,fetcher,timeoutMs,expiresAt,beforeSend,'CONSULTA',signal,environment)
 }
 
 /** ENVIO_NC: sólo FECAESolicitar y consumo durable obligatorio antes de red. */
-export async function postPrivateFiscalCreditEmission(req:Request,fetcher:typeof fetch,timeoutMs:number,expiresAt:number,beforeSend:()=>Promise<void>,signal:AbortSignal):Promise<string> {
+export async function postPrivateFiscalCreditEmission(req:Request,fetcher:typeof fetch,timeoutMs:number,expiresAt:number,beforeSend:()=>Promise<void>,signal:AbortSignal,environment:FiscalEnvironment='HOMOLOGACION'):Promise<string> {
  if(typeof beforeSend!=='function'||!signal||signal.aborted)return fail()
- return post(req,fetcher,timeoutMs,expiresAt,beforeSend,'ENVIO_NC',signal)
+ return post(req,fetcher,timeoutMs,expiresAt,beforeSend,'ENVIO_NC',signal,environment)
 }
 
 export function decodeLastFiscalNumber(xml:string,expected:unknown):number {
@@ -87,9 +91,9 @@ export function decodeLastFiscalNumber(xml:string,expected:unknown):number {
   if(errors.length||integer(r,'PtoVta',99998)!==s.puntoVenta||integer(r,'CbteTipo',11)!==s.tipoComprobante)return fail()
   return integer(r,'CbteNro')
 }
-export async function consultLastFiscalNumber(expected:unknown,ticket:PrivateWsaaTicket,fetcher:typeof fetch,timeoutMs=15000,beforeSend?:()=>Promise<void>):Promise<{ultimo:number;consultado_en:string}> {
-  const s=series(expected),req=request('FECompUltimoAutorizado',buildFiscalAuthXml(s,ticket)+`<PtoVta>${s.puntoVenta}</PtoVta><CbteTipo>${s.tipoComprobante}</CbteTipo>`)
-  const xml=await post(req,fetcher,timeoutMs,ticket.expiresAt,beforeSend)
+export async function consultLastFiscalNumber(expected:unknown,ticket:PrivateWsaaTicket,fetcher:typeof fetch,timeoutMs=15000,beforeSend?:()=>Promise<void>,environment:FiscalEnvironment='HOMOLOGACION'):Promise<{ultimo:number;consultado_en:string}> {
+  const s=series(expected),req=request('FECompUltimoAutorizado',buildFiscalAuthXml(s,ticket)+`<PtoVta>${s.puntoVenta}</PtoVta><CbteTipo>${s.tipoComprobante}</CbteTipo>`,environment)
+  const xml=await post(req,fetcher,timeoutMs,ticket.expiresAt,beforeSend,'EMISION_NUMERACION',undefined,environment)
   return {ultimo:decodeLastFiscalNumber(xml,s),consultado_en:new Date().toISOString()}
 }
 /** Serialización pura; el llamador valida cuerpo/autoridad por separado. */
@@ -106,12 +110,12 @@ export function buildPrivateFiscalDetailXml(s:Readonly<FiscalRequestData>|Fiscal
     +(s.iva.length?'<Iva>'+s.iva.map(t=>'<AlicIva>'+scalar('Id',t.id)+scalar('BaseImp',t.base)+scalar('Importe',t.importe)+'</AlicIva>').join('')+'</Iva>':'')
   return details
 }
-export async function buildFiscalEmissionRequest(input:unknown,ticket:PrivateWsaaTicket):Promise<Request> {
+export async function buildFiscalEmissionRequest(input:unknown,ticket:PrivateWsaaTicket,environment:FiscalEnvironment='HOMOLOGACION'):Promise<Request> {
   const frozen=await verifyFiscalEmissionRequest(input),s=frozen.solicitud
   const identity=series({entorno:s.entorno,cuitEmisor:s.cuitEmisor,puntoVenta:s.puntoVenta,tipoComprobante:s.tipoComprobante})
   const details=buildPrivateFiscalDetailXml(s)
   const payload=buildFiscalAuthXml(identity,ticket)+`<FeCAEReq><FeCabReq><CantReg>1</CantReg><PtoVta>${s.puntoVenta}</PtoVta><CbteTipo>${s.tipoComprobante}</CbteTipo></FeCabReq><FeDetReq><FECAEDetRequest>${details}</FECAEDetRequest></FeDetReq></FeCAEReq>`
-  return request('FECAESolicitar',payload)
+  return request('FECAESolicitar',payload,environment)
 }
 /** El CAE de esta respuesta no basta para cerrar: conciliar el cuerpo completo
  * con FECompConsultar y guardar el resultado mediante CAS antes de confirmarlo. */
@@ -149,9 +153,9 @@ function validDate(value:string):void {
   const d=new Date(value.slice(0,4)+'-'+value.slice(4,6)+'-'+value.slice(6,8)+'T00:00:00Z')
   if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10).replace(/-/g,'')!==value)return fail()
 }
-export async function sendFiscalEmission(expected:FrozenFiscalRequest,ticket:PrivateWsaaTicket,fetcher:typeof fetch,beforeSend:()=>Promise<void>,timeoutMs=15000):Promise<FiscalEmissionReceipt> {
+export async function sendFiscalEmission(expected:FrozenFiscalRequest,ticket:PrivateWsaaTicket,fetcher:typeof fetch,beforeSend:()=>Promise<void>,timeoutMs=15000,environment:FiscalEnvironment='HOMOLOGACION'):Promise<FiscalEmissionReceipt> {
   if(typeof beforeSend!=='function')return fail()
-  const frozen=await verifyFiscalRequest(expected),req=await buildFiscalEmissionRequest(frozen,ticket)
-  const xml=await post(req,fetcher,timeoutMs,ticket.expiresAt,beforeSend)
+  const frozen=await verifyFiscalRequest(expected),req=await buildFiscalEmissionRequest(frozen,ticket,environment)
+  const xml=await post(req,fetcher,timeoutMs,ticket.expiresAt,beforeSend,'EMISION_NUMERACION',undefined,environment)
   return decodeFiscalEmissionReceipt(xml,frozen)
 }

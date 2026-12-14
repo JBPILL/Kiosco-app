@@ -2,12 +2,14 @@
  * AES-GCM WebCrypto: IV aleatorio de 96 bits, tag de 128 bits y AAD ligada a
  * proyecto/entorno/servicio/certificado/clave/vencimiento. Nunca usar en frontend. */
 import type { PrivateWsaaTicket } from './fiscalTicketCache.ts'
+import { assertFiscalProjectRefMatchesEnvironment, isFiscalEnvironment } from './fiscalEnvironment.ts'
+import type { FiscalEnvironment, FiscalSupabaseProjectRef } from './fiscalEnvironment.ts'
 
 export interface FiscalTicketCipher {
   version:1; keyId:string; nonce:string; ciphertext:string; expiresAt:number
 }
 export interface FiscalTicketCipherContext {
-  projectRef:'acoyfwwmhaeruciyedri'; entorno:'HOMOLOGACION'; servicio:'wsfe'; certificadoSha256:string
+  projectRef:FiscalSupabaseProjectRef; entorno:FiscalEnvironment; servicio:'wsfe'; certificadoSha256:string
 }
 const fail=():never=>{throw new Error('FISCAL_TICKET_CIFRADO_INVALIDO')}
 const encoder=new TextEncoder()
@@ -18,8 +20,9 @@ function unhex(text:string):Uint8Array<ArrayBuffer> {
   return bytes
 }
 function aad(context:FiscalTicketCipherContext,key:CryptoKey,keyId:string,expiresAt:number):Uint8Array<ArrayBuffer> {
-  if(context.projectRef!=='acoyfwwmhaeruciyedri'||context.entorno!=='HOMOLOGACION'||context.servicio!=='wsfe'
-    ||typeof context.certificadoSha256!=='string'||!/^[0-9a-f]{64}$/.test(context.certificadoSha256)
+  if(!isFiscalEnvironment(context.entorno)||context.servicio!=='wsfe')return fail()
+  try { assertFiscalProjectRefMatchesEnvironment(context.entorno,context.projectRef) } catch { return fail() }
+  if(typeof context.certificadoSha256!=='string'||!/^[0-9a-f]{64}$/.test(context.certificadoSha256)
     ||typeof keyId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(keyId)
     ||!Number.isSafeInteger(expiresAt)||expiresAt<=0||key.type!=='secret'||key.extractable
     ||key.algorithm.name!=='AES-GCM'||(key.algorithm as AesKeyAlgorithm).length!==256

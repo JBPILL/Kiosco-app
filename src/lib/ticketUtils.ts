@@ -1,6 +1,10 @@
 import type { TicketData } from '../components/pos/TicketReceiptModal'
 import { labelMedioPago, formatearPromoTicket, extraerPatronPromo, obtenerEtiquetaPromocion } from './utils'
-import { construirURLQRAFIP } from './afipQR'
+import { construirURLQRARCA } from './afipQR'
+import {
+  getFiscalVoucherDescriptor,
+  isSupportedFiscalVoucherType,
+} from '../../supabase/functions/_shared/fiscalCanonicalRepresentation'
 import { useAFIPStore } from '../stores/afipStore'
 import { usePromocionStore, cargarPromocionesLocal } from '../stores/promocionStore'
 
@@ -22,41 +26,73 @@ export function ventaToTicketData(v: any, kiosco?: any): TicketData {
   const ajusteMonto = (v.total || 0) - subtotalCalculado
 
   const afipStoreConfig = useAFIPStore.getState().config
-  const cuitEmisor = kiosco?.cuit || afipStoreConfig?.cuit || undefined
-  const afipPtoVta = kiosco?.afip_punto_venta || afipStoreConfig?.punto_venta || 2
-  const afipTipoCmp = v.afip_tipo_comprobante || 11
+  const cuitEmisor = String(kiosco?.cuit || afipStoreConfig?.cuit || '').replace(/\D/g, '') || undefined
+  const afipPtoVta = Number(kiosco?.afip_punto_venta || afipStoreConfig?.punto_venta || 0)
+  const afipTipoCmp = Number(v.afip_tipo_comprobante || 11)
   const fechaStr = (v.fecha_hora || new Date().toISOString()).split('T')[0]
+  const caeLimpio = typeof v.afip_cae === 'string' ? v.afip_cae.trim() : ''
+  const vtoCaeLimpio = typeof v.afip_vto_cae === 'string' ? v.afip_vto_cae.trim() : ''
+  const nroCmpLimpio = Number(v.afip_nro_comprobante || 0)
 
-  let qrUrl = v.afip_qr_url
-  if (!qrUrl && v.afip_cae) {
+  const docRaw = typeof v.cliente?.dni_cuit === 'string' ? v.cliente.dni_cuit.replace(/\D/g, '') : ''
+  const tipoDocInferido = docRaw.length === 11 ? 80 : docRaw.length >= 7 && docRaw.length <= 8 ? 96 : 99
+  const nroDocInferido = tipoDocInferido === 99 ? '0' : docRaw
+
+  const tieneAutorizacionReal =
+    /^[1-9]\d{13}$/.test(caeLimpio)
+    && Boolean(vtoCaeLimpio)
+    && nroCmpLimpio >= 1
+    && afipPtoVta >= 1
+    && isSupportedFiscalVoucherType(afipTipoCmp)
+
+  let qrUrl: string | undefined = typeof v.afip_qr_url === 'string' && v.afip_qr_url.trim()
+    ? v.afip_qr_url.trim()
+    : undefined
+
+  if (!qrUrl && tieneAutorizacionReal && cuitEmisor && /^[1-9]\d{10}$/.test(cuitEmisor)) {
     try {
-      qrUrl = construirURLQRAFIP({
+      qrUrl = construirURLQRARCA({
+        entorno: 'PRODUCCION',
         fecha: fechaStr,
-        cuit: cuitEmisor || '20123456789',
+        cuit: cuitEmisor,
         puntoVenta: afipPtoVta,
         tipoComprobante: afipTipoCmp,
-        numeroComprobante: v.afip_nro_comprobante || 1,
+        numeroComprobante: nroCmpLimpio,
         importe: v.total || 0,
-        codigoAutorizacion: v.afip_cae,
+        tipoDocReceptor: tipoDocInferido,
+        nroDocReceptor: nroDocInferido,
+        codigoAutorizacion: caeLimpio,
+        caeVencimiento: vtoCaeLimpio,
       })
     } catch {
-      // Ignorar fallback
+      qrUrl = undefined
     }
   }
 
-  const afipData = v.afip_cae
+  const descriptorCmp = tieneAutorizacionReal ? getFiscalVoucherDescriptor(afipTipoCmp) : null
+
+  const afipData = tieneAutorizacionReal && descriptorCmp
     ? {
-        cae: v.afip_cae,
-        vtoCae: v.afip_vto_cae || '',
-        tipoComprobante: afipTipoCmp,
-        letra: (afipTipoCmp === 11 ? 'C' : 'B') as 'C' | 'B' | 'A',
+        entorno: 'PRODUCCION' as const,
+        cae: caeLimpio,
+        vtoCae: vtoCaeLimpio,
+        tipoComprobante: descriptorCmp.tipo,
+        letra: descriptorCmp.letra,
+        codigoArca: descriptorCmp.codigoArca,
+        tipoComprobanteNombre: descriptorCmp.denominacion,
         puntoVenta: afipPtoVta,
-        nroComprobante: v.afip_nro_comprobante || 0,
-        cuitEmisor: cuitEmisor,
+        nroComprobante: nroCmpLimpio,
+        razonSocialEmisor: kiosco?.nombre || undefined,
+        domicilioComercialEmisor: kiosco?.direccion || undefined,
+        cuitEmisor,
         iibb: kiosco?.iibb || afipStoreConfig?.iibb || undefined,
         condicionIva: kiosco?.condicion_iva || afipStoreConfig?.condicion_iva || undefined,
         inicioActividades: kiosco?.inicio_actividades || afipStoreConfig?.inicio_actividades || undefined,
-        qrUrl: qrUrl || undefined,
+        condicionIvaReceptorId: descriptorCmp.tipo === 1 ? 1 : 5,
+        tipoDocCliente: tipoDocInferido,
+        nroDocCliente: nroDocInferido,
+        receptorNombre: v.cliente?.nombre || null,
+        qrUrl,
       }
     : null
 

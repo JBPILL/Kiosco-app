@@ -1528,15 +1528,11 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
             <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
               !afipConfig?.habilitado
                 ? 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
-                : afipConfig?.entorno === 'PRODUCCION'
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
             }`}>
               {!afipConfig?.habilitado
                 ? 'ARCA Deshabilitada'
-                : afipConfig?.entorno === 'PRODUCCION'
-                ? 'ARCA Producción'
-                : 'ARCA Modo Pruebas'}
+                : 'ARCA Producción'}
             </span>
           </div>
 

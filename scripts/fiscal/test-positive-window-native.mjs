@@ -126,7 +126,7 @@ try{
         if(mode==='wsaa-uncertain')throw Error('SYNTHETIC_WSAA_UNCERTAIN_NO_RETRY')
         wsaaStarted.resolve()
         if(mode==='late-wsaa')await wsaaPause.promise
-        const inner=`<loginTicketResponse version="1.0"><header><source>CN=wsaa,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239</source><destination>SERIALNUMBER=CUIT 20123456786,CN=Kiosko Synthetic</destination><uniqueId>${id}</uniqueId><generationTime>${new Date(Date.now()-30000).toISOString()}</generationTime><expirationTime>${new Date(Date.now()+3600000).toISOString()}</expirationTime></header><credentials><token>SYNTHETIC_PRIVATE_TOKEN</token><sign>SYNTHETIC_PRIVATE_SIGN</sign></credentials></loginTicketResponse>`
+        const inner=`<loginTicketResponse version="1.0"><header><source>CN=wsaahomo,O=AFIP,C=AR,SERIALNUMBER=CUIT 33693450239</source><destination>SERIALNUMBER=CUIT 20123456786,CN=Kiosko Synthetic</destination><uniqueId>${id}</uniqueId><generationTime>${new Date(Date.now()-30000).toISOString()}</generationTime><expirationTime>${new Date(Date.now()+3600000).toISOString()}</expirationTime></header><credentials><token>SYNTHETIC_PRIVATE_TOKEN</token><sign>SYNTHETIC_PRIVATE_SIGN</sign></credentials></loginTicketResponse>`
         return new Response(`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><w:loginCmsResponse xmlns:w="http://wsaa.view.sua.dvadac.desein.afip.gov"><loginCmsReturn>${escape(inner)}</loginCmsReturn></w:loginCmsResponse></s:Body></s:Envelope>`,{headers:{'Content-Type':'text/xml'}})
       }
       assert.equal(request.url,'https://wswhomo.afip.gov.ar/wsfev1/service.asmx');assert(action.includes('FECompUltimoAutorizado'),'ONLY_NUMBER_QUERY_ALLOWED')

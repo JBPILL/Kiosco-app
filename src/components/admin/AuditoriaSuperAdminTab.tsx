@@ -12,6 +12,7 @@ const ETIQUETAS_TIPO: Record<string, string> = {
   CAMBIO_DATOS_COMERCIO: 'Edición de Comercio',
   GESTION_TICKET_SOPORTE: 'Gestión de Ticket de Soporte',
   ACTUALIZACION_MODULOS_PRODUCCION: 'Actualización de Módulos',
+  GESTION_FICHA_FISCAL_PRODUCCION: 'Gestión Fiscal ARCA',
 }
 
 function badgeClaseTipo(tipo: string): string {
@@ -51,6 +52,12 @@ function resumirEvento(evento: AuditoriaComercialAdmin): string {
   }
   if (evento.tipo === 'CREACION_COMERCIO') {
     return `Alta confirmada (${String(datos.nombreKiosco ?? 'nuevo comercio')})`
+  }
+  if (evento.tipo === 'GESTION_FICHA_FISCAL_PRODUCCION') {
+    const accion = String(datos.accion ?? 'ACTUALIZACION')
+    const cuit = String(datos.cuit_emisor ?? '—')
+    const hab = datos.habilitado === true ? 'Habilitado' : 'Deshabilitado'
+    return `${accion} · CUIT ${cuit} · ${hab}`
   }
   return `Operación #${evento.operacion_id.slice(0, 8)}`
 }

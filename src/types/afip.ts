@@ -1,4 +1,4 @@
-// Tipos y modelos para Facturación Electrónica AFIP (WSFEv1)
+// Tipos y modelos para Facturación Electrónica ARCA (Producción Multi-Tenant)
 
 export type CondicionIva = 'MONOTRIBUTO' | 'RESPONSABLE_INSCRIPTO' | 'EXENTO'
 export type CondicionIvaAFIP = CondicionIva
@@ -6,7 +6,7 @@ export type CondicionIvaAFIP = CondicionIva
 export type EntornoAFIP = 'HOMOLOGACION' | 'PRODUCCION'
 
 export type TipoComprobanteAFIP =
-  | 11 // Factura C (Monotributo a Consumidor Final / Responsable)
+  | 11 // Factura C (Monotributo / Exento)
   | 13 // Nota de Crédito C
   | 6  // Factura B (Responsable Inscripto a Consumidor Final)
   | 8  // Nota de Crédito B
@@ -22,20 +22,70 @@ export type TipoDocumentoCliente =
 
 export type TipoDocumentoAFIP = TipoDocumentoCliente
 
+export interface FichaFiscalProduccionDueno {
+  existe: boolean
+  kiosco_id: string
+  entorno: 'PRODUCCION'
+  cuit_emisor: string | null
+  punto_venta: number | null
+  razon_social: string | null
+  domicilio_comercial: string | null
+  condicion_iva: CondicionIva | null
+  ingresos_brutos: string | null
+  inicio_actividades: string | null
+  habilitado: boolean
+  certificado_delegado_vinculado: boolean
+  creado_en?: string | null
+  actualizado_en?: string | null
+  updated_at?: string | null
+}
+
+export interface FichaFiscalProduccionAdmin extends FichaFiscalProduccionDueno {
+  nombre_kiosco: string
+  direccion_kiosco?: string | null
+  estado_comercial?: string | null
+  credencial_id: string | null
+  certificado_sha256: string | null
+  revision: number
+}
+
+export interface GuardarFichaFiscalDuenoPayload {
+  cuit_emisor?: string
+  punto_venta?: number
+  razon_social: string
+  domicilio_comercial: string
+  condicion_iva?: CondicionIva
+  ingresos_brutos?: string | null
+  inicio_actividades?: string | null
+}
+
+export interface GestionarFichaFiscalAdminPayload {
+  cuit_emisor: string
+  punto_venta: number
+  razon_social: string
+  domicilio_comercial: string
+  condicion_iva: CondicionIva
+  ingresos_brutos?: string | null
+  inicio_actividades?: string | null
+  credencial_id?: string | null
+  certificado_sha256?: string | null
+  revision: number
+  habilitado: boolean
+}
+
 export interface ConfiguracionAFIP {
+  existe?: boolean
   habilitado: boolean
   cuit: string
   razon_social: string
+  domicilio_comercial: string
   condicion_iva: CondicionIva
   punto_venta: number
   iibb?: string | null
   inicio_actividades?: string | null
   entorno: EntornoAFIP
-  certificado_crt?: string | null
-  clave_privada_key?: string | null
-  facturar_automatico: boolean
-  monto_minimo_auto: number
-  ultimo_nro_comprobante?: number
+  certificado_delegado_vinculado: boolean
+  updated_at?: string | null
 }
 
 export interface ComprobanteAFIPResult {

@@ -1,8 +1,29 @@
 import { createClient } from '@supabase/supabase-js'
 import type { FiscalAuthClient } from './fiscalWorkerAuthorization.ts'
 import { withFiscalDeadline } from './fiscalVoucherXml.ts'
+import { FISCAL_ENVIRONMENTS } from './fiscalEnvironment.ts'
 
-export const FISCAL_STAGING_URL='https://acoyfwwmhaeruciyedri.supabase.co'
+export const FISCAL_STAGING_URL=FISCAL_ENVIRONMENTS.HOMOLOGACION.supabaseUrl
+export const FISCAL_PRODUCTION_URL=FISCAL_ENVIRONMENTS.PRODUCCION.supabaseUrl
+const productionRpcNames=new Set([
+  'cargar_emisor_fiscal_produccion',
+  'guardar_emisor_fiscal_produccion',
+  'solicitar_ta_produccion',
+  'iniciar_envio_ta_produccion',
+  'cancelar_preparacion_ta_produccion',
+  'confirmar_ta_produccion',
+  'cargar_parametros_fiscales_produccion',
+  'importar_parametros_fiscales_produccion',
+  'habilitar_parametros_fiscales_produccion',
+  'autorizar_consulta_fiscal_produccion',
+  'reservar_comprobante_fiscal_produccion',
+  'registrar_intencion_fiscal_produccion',
+  'registrar_autorizacion_fiscal_produccion',
+  'registrar_reconciliacion_fiscal_produccion',
+  'reservar_nc_fiscal_produccion',
+  'registrar_intencion_nc_produccion',
+  'registrar_autorizacion_nc_produccion',
+])
 const rpcNames=new Set([
   'cargar_permiso_envio_nc_homologacion',
   'cargar_aplicacion_comercial_nc_homologacion','aplicar_comercial_nc_homologacion',
@@ -59,8 +80,8 @@ const fail=():never=>{throw new Error('FISCAL_SERVICIO_PRIVADO_NO_DISPONIBLE')}
 
 /** Cliente exclusivamente servidor. JWT se verifica mediante Auth.getUser;
  * no usa sesión local. No permite tablas, emisión ni destinos alternativos. */
-export function createFiscalSupabaseAdmin(url:string,secret:string,fetcher:typeof fetch):FiscalAuthClient {
-  if(url!==FISCAL_STAGING_URL||typeof secret!=='string'||secret.length<16||secret.length>16384||/\s/.test(secret))return fail()
+function buildBoundedAdmin(expectedOrigin:string,allowedRpcs:Set<string>,url:string,secret:string,fetcher:typeof fetch):FiscalAuthClient {
+  if(url!==expectedOrigin||typeof secret!=='string'||secret.length<16||secret.length>16384||/\s/.test(secret))return fail()
   const bounded:typeof fetch=async(input,init)=>{
     const controller=new AbortController()
     let timer:ReturnType<typeof setTimeout>|undefined,request:Request|undefined,response:Response|undefined
@@ -68,9 +89,9 @@ export function createFiscalSupabaseAdmin(url:string,secret:string,fetcher:typeo
     try {
       request=new Request(input,init)
       const target=new URL(request.url),rpc=target.pathname.slice('/rest/v1/rpc/'.length)
-      if(target.origin!==FISCAL_STAGING_URL||target.username||target.password||target.search||target.hash
+      if(target.origin!==expectedOrigin||target.username||target.password||target.search||target.hash
         ||!((request.method==='GET'&&target.pathname==='/auth/v1/user')
-        ||(request.method==='POST'&&target.pathname.startsWith('/rest/v1/rpc/')&&rpcNames.has(rpc))))return fail()
+        ||(request.method==='POST'&&target.pathname.startsWith('/rest/v1/rpc/')&&allowedRpcs.has(rpc))))return fail()
       if(request.signal.aborted)return fail()
       request.signal.addEventListener('abort',abort,{once:true});timer=setTimeout(abort,15000)
       response=await withFiscalDeadline(fetcher(new Request(request,{redirect:'error',signal:controller.signal})),controller.signal)
@@ -99,9 +120,17 @@ export function createFiscalSupabaseAdmin(url:string,secret:string,fetcher:typeo
       catch{return {data:{user:null},error:new Error('FISCAL_SESION_NO_CONFIRMADA')}}
     }},
     async rpc(name,args){
-      if(!rpcNames.has(name))return fail()
+      if(!allowedRpcs.has(name))return fail()
       try{const {data,error}=await client.rpc(name,args).retry(false);return {data,error}}
       catch{return {data:null,error:new Error('FISCAL_RPC_NO_CONFIRMADA')}}
     },
   }
+}
+
+export function createFiscalSupabaseAdmin(url:string,secret:string,fetcher:typeof fetch):FiscalAuthClient {
+  return buildBoundedAdmin(FISCAL_STAGING_URL,rpcNames,url,secret,fetcher)
+}
+
+export function createFiscalProductionSupabaseAdmin(url:string,secret:string,fetcher:typeof fetch):FiscalAuthClient {
+  return buildBoundedAdmin(FISCAL_PRODUCTION_URL,productionRpcNames,url,secret,fetcher)
 }

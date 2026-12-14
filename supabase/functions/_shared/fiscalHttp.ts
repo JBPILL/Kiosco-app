@@ -23,6 +23,7 @@ import { loadFiscalRejectedCorrection } from './fiscalRejectedCorrectionService.
 import { loadFiscalReplacement, replaceFiscalPreparation } from './fiscalReplacementService.ts'
 import type { FiscalAuthClient } from './fiscalWorkerAuthorization.ts'
 import { authorizeFiscalActor } from './fiscalWorkerAuthorization.ts'
+import { emitAuthorizedFiscalVoucher } from './fiscalEmissionWorker.ts'
 import { reconcileAuthorizedFiscalVoucher } from './fiscalAuthorizedReconciliation.ts'
 import { createFiscalTicketCache } from './fiscalTicketCache.ts'
 import { createSharedFiscalTicketLoader } from './fiscalSharedTickets.ts'
@@ -30,6 +31,7 @@ import { createPrivateFiscalCustody, createPrivateFiscalTicketKeys } from './fis
 import type { FiscalSecretReader } from './fiscalPrivateCustody.ts'
 import { createWsaaTicketSource } from './fiscalWsaa.ts'
 import { FISCAL_STAGING_URL } from './fiscalSupabaseAdmin.ts'
+import { assertFiscalSupabaseUrlMatchesEnvironment, readFiscalFlag } from './fiscalEnvironment.ts'
 import { withFiscalDeadline } from './fiscalVoucherXml.ts'
 import { validateFiscalOwnerReview, validateFiscalOwnerApproval } from './fiscalOwnerReview.ts'
 import { loadFiscalPreparation, resolveFiscalSale, saveFiscalPreparation } from './fiscalPreparationService.ts'
@@ -78,6 +80,8 @@ type FiscalHttpCommand=
   | {accion:'RESOLVER_VENTA';venta_id:string}
   | {accion:'DATOS_FISCALES_VENTA';venta_id:string}
   | {accion:'GUARDAR_DATOS_FISCALES';venta_id:string;operacion_id:string;entrada:unknown}
+  | {accion:'EMITIR_FACTURA';operacion_id:string;intento_id:string;observacion_id:string}
+  | {accion:'CONCILIAR_FACTURA';operacion_id:string;observacion_id:string}
   | {accion:'CONCILIAR';operacion_id:string;observacion_id:string}
   | {accion:'ESTADO_TA';operacion_id:string}
   | {accion:'REVISAR_COMPROBANTE';operacion_id:string}
@@ -188,7 +192,10 @@ async function command(request:Request):Promise<FiscalHttpCommand> {
     if(b.accion==='PREPARAR_COMPROBANTE'&&keys.length===2)return {accion:b.accion,operacion_id:op}
     if(b.accion==='APROBAR_REVISION'&&keys.length===5&&uuid(b.revision_id)&&typeof b.solicitud_sha256==='string'&&/^[0-9a-f]{64}$/.test(b.solicitud_sha256)&&Number.isSafeInteger(b.revision)&&Number(b.revision)>0)
       return {accion:b.accion,operacion_id:op,revision_id:b.revision_id.toLowerCase(),solicitud_sha256:b.solicitud_sha256,revision:Number(b.revision)}
-    if(b.accion==='CONCILIAR'&&keys.length===3&&uuid(b.observacion_id))return {accion:b.accion,operacion_id:op,observacion_id:b.observacion_id.toLowerCase()}
+    if(b.accion==='EMITIR_FACTURA'&&keys.length===4&&keys.every(k=>['accion','operacion_id','intento_id','observacion_id'].includes(k))&&uuid(b.intento_id)&&uuid(b.observacion_id))
+      return {accion:b.accion,operacion_id:op,intento_id:b.intento_id.toLowerCase(),observacion_id:b.observacion_id.toLowerCase()}
+    if((b.accion==='CONCILIAR'||b.accion==='CONCILIAR_FACTURA')&&keys.length===3&&keys.every(k=>['accion','operacion_id','observacion_id'].includes(k))&&uuid(b.observacion_id))
+      return {accion:b.accion,operacion_id:op,observacion_id:b.observacion_id.toLowerCase()}
     if(b.accion==='CANCELAR_PREPARACION_TA'&&keys.length===4&&uuid(b.intento_id)&&Number.isSafeInteger(b.revision)&&Number(b.revision)>0)
       return {accion:b.accion,operacion_id:op,intento_id:b.intento_id.toLowerCase(),revision:Number(b.revision)}
     return invalid()
@@ -225,7 +232,8 @@ export function createFiscalHttpHandler(deps:FiscalHttpDependencies):(request:Re
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers})
     if(request.method!=='POST')return json({codigo:'METODO_NO_PERMITIDO'},405)
     try {
-      if(deps.readSecret('SUPABASE_URL')!==FISCAL_STAGING_URL||deps.readSecret('ARCA_HOMO_BACKEND_ENABLED')!=='true')
+      try{assertFiscalSupabaseUrlMatchesEnvironment('HOMOLOGACION',deps.readSecret('SUPABASE_URL'))}catch{return json({codigo:'HOMOLOGACION_NO_HABILITADA'},503)}
+      if(!readFiscalFlag('HOMOLOGACION',deps.readSecret,'BACKEND_ENABLED'))
         return json({codigo:'HOMOLOGACION_NO_HABILITADA'},503)
       const auth=request.headers.get('authorization')
       if(!auth||auth.length>16400||!/^Bearer \S+$/i.test(auth))return json({codigo:'SESION_REQUERIDA'},401)
@@ -235,6 +243,18 @@ export function createFiscalHttpHandler(deps:FiscalHttpDependencies):(request:Re
       if(cmd.accion==='GUARDAR_BORRADOR_NC'&&deps.readSecret('ARCA_HOMO_CREDIT_DRAFTS_ENABLED')!=='true')return json({codigo:'BORRADORES_NC_NO_HABILITADOS'},503)
       if(cmd.accion==='APROBAR_REVISION_NC'&&deps.readSecret('ARCA_HOMO_CREDIT_REVIEW_ENABLED')!=='true')return json({codigo:'REVISION_NC_NO_HABILITADA'},503)
       if(cmd.accion==='GUARDAR_PREPARACION_NC'&&deps.readSecret('ARCA_HOMO_CREDIT_PREPARATION_ENABLED')!=='true')return json({codigo:'PREPARACION_NC_NO_HABILITADA'},503)
+      if(cmd.accion==='EMITIR_FACTURA'){
+        const blockedIds=['042','intent_042','operacion_042_historica',deps.readSecret('ARCA_HOMO_PROTECTED_042_OPERATION_ID')?.trim().toLowerCase()??'']
+        if(blockedIds.includes(cmd.operacion_id)||blockedIds.includes(cmd.intento_id)){
+          return json({codigo:'HISTORICAL_INTENT_042_REEMISSION_FORBIDDEN'},409)
+        }
+        if(deps.readSecret('ARCA_HOMO_EMISSION_ENABLED')!=='true'||deps.readSecret('ARCA_HOMO_RECONCILIATION_ENABLED')!=='true'){
+          return json({codigo:'EMISION_HOMOLOGACION_NO_HABILITADA'},503)
+        }
+      }
+      if(cmd.accion==='CONCILIAR_FACTURA'&&deps.readSecret('ARCA_HOMO_RECONCILIATION_ENABLED')!=='true'){
+        return json({codigo:'CONCILIACION_NO_HABILITADA'},503)
+      }
       const admin=deps.createAdmin(FISCAL_STAGING_URL),token=auth.slice(7)
       let result:unknown
       if(cmd.accion==='ENVIAR_NC'){
@@ -325,7 +345,12 @@ export function createFiscalHttpHandler(deps:FiscalHttpDependencies):(request:Re
           load:(binding,signal)=>createSharedFiscalTicketLoader(admin,createPrivateFiscalTicketKeys(deps.readSecret),
             createWsaaTicketSource(createPrivateFiscalCustody(deps.readSecret),deps.fetcher))(binding,signal),
         },token,cmd.operacion_id)
-      }else if(cmd.accion==='CONCILIAR'){
+      }else if(cmd.accion==='EMITIR_FACTURA'){
+        const load=createSharedFiscalTicketLoader(admin,createPrivateFiscalTicketKeys(deps.readSecret),
+          createWsaaTicketSource(createPrivateFiscalCustody(deps.readSecret),deps.fetcher))
+        result=await emitAuthorizedFiscalVoucher({admin,readSecret:deps.readSecret,cache,load,fetcher:deps.fetcher},
+          token,cmd.operacion_id,cmd.intento_id,cmd.observacion_id)
+      }else if(cmd.accion==='CONCILIAR'||cmd.accion==='CONCILIAR_FACTURA'){
         const load=createSharedFiscalTicketLoader(admin,createPrivateFiscalTicketKeys(deps.readSecret),
           createWsaaTicketSource(createPrivateFiscalCustody(deps.readSecret),deps.fetcher))
         result=await reconcileAuthorizedFiscalVoucher(admin,token,cmd.operacion_id,cmd.observacion_id,cache,load,deps.fetcher,async()=>{

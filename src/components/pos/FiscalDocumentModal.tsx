@@ -9,7 +9,9 @@ import { FiscalOwnerReviewPanel } from './FiscalOwnerReviewPanel'
 import { FiscalReceiptPanel } from './FiscalReceiptPanel'
 import { FiscalRepresentationExport } from './FiscalRepresentationExport'
 import { FiscalCreditCasesPanel } from './FiscalCreditCasesPanel'
-import { casosNotasCreditoHomologacionActivos } from '../../lib/pilotExpansion'
+import { FiscalProductionDocumentPanel } from './FiscalProductionDocumentPanel'
+import { casosNotasCreditoHomologacionActivos, emisionFiscalProduccionActiva, revisionFiscalHomologacionActiva } from '../../lib/pilotExpansion'
+import type { FiscalProductionClient } from '../../lib/fiscalProductionClient'
 import type { FiscalReceipt } from '../../../supabase/functions/_shared/fiscalReceipt'
 import type { FiscalDiagnosis } from '../../../supabase/functions/_shared/fiscalDiagnosis'
 import { FiscalDiagnosisPanel } from './FiscalDiagnosisPanel'
@@ -18,9 +20,32 @@ import type { FiscalClient, FiscalClientScope } from '../../lib/fiscalClient'
 import type { FiscalPreparationContext, FiscalPreparationInput, FiscalSaleResolution } from '../../../supabase/functions/_shared/fiscalPreparationContract'
 import type { FiscalOwnerReview } from '../../../supabase/functions/_shared/fiscalOwnerReview'
 
-interface Props { isOpen: boolean; onClose: () => void; scope: FiscalClientScope; client?: FiscalClient;onCommercialRecorded?:()=>void }
+interface Props {
+  isOpen: boolean
+  onClose: () => void
+  scope: FiscalClientScope
+  client?: FiscalClient
+  mode?: 'HOMOLOGACION' | 'PRODUCCION'
+  productionClient?: FiscalProductionClient
+  onCommercialRecorded?: () => void
+}
 export function FiscalDocumentModal(props: Props) {
   if (!props.isOpen) return null
+  const resolvedMode = props.mode
+    ?? (!props.client && emisionFiscalProduccionActiva() && !revisionFiscalHomologacionActiva()
+      ? 'PRODUCCION'
+      : 'HOMOLOGACION')
+  if (resolvedMode === 'PRODUCCION') {
+    return (
+      <FiscalProductionDocumentPanel
+        key={`prod:${props.scope.authId}:${props.scope.kioskId}:${props.scope.saleId}`}
+        onClose={props.onClose}
+        scope={props.scope}
+        productionClient={props.productionClient}
+        onCommercialRecorded={props.onCommercialRecorded}
+      />
+    )
+  }
   return <DocumentBody key={`${props.scope.authId}:${props.scope.kioskId}:${props.scope.saleId}`} {...props} />
 }
 function DocumentBody({ onClose, scope, client: provided,onCommercialRecorded }: Props) {

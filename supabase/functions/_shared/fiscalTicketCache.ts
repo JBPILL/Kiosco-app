@@ -1,30 +1,40 @@
 import type { FiscalWorkerBinding } from './fiscalWorkerAuthorization.ts'
+import { isFiscalEnvironment } from './fiscalEnvironment.ts'
+import type { FiscalEnvironment } from './fiscalEnvironment.ts'
 
 export interface PrivateWsaaTicket { readonly token:string; readonly sign:string; readonly expiresAt:number }
 export interface WsaaTicketEnvelope extends PrivateWsaaTicket {
-  entorno:'HOMOLOGACION'; servicio:'wsfe'; cuitEmisor:string; credencialId:string; certificadoSha256:string
+  entorno:FiscalEnvironment; servicio:'wsfe'; cuitEmisor:string; credencialId:string; certificadoSha256:string
 }
 export type WsaaTicketLoader=(binding:Readonly<FiscalWorkerBinding>,signal:AbortSignal)=>Promise<WsaaTicketEnvelope>
+export type FiscalTicketCacheScopeMode='TENANT_ISOLATED'|'DELEGATED_CERTIFICATE'
 interface Entry { ticket?:PrivateWsaaTicket; pending?:Promise<PrivateWsaaTicket>; expiresAt:number }
 const fail=():never=>{throw new Error('FISCAL_TICKET_NO_DISPONIBLE')}
 const uuid=(value:unknown):boolean=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 /** Una instancia por proceso/proyecto; no guarda en DB, disco, browser ni logs.
- * Exclusión sólo en este proceso. Varios workers requieren coordinación privada
- * de renovación adicional antes de habilitar el servicio hospedado. */
-export function createFiscalTicketCache(options: {now?:()=>number;timeoutMs?:number;capacity?:number} = {}): {
+ * Exclusión sólo en este proceso. En modo DELEGATED_CERTIFICATE comparte el TA
+ * de forma segura entre múltiples comercios delegados bajo la misma
+ * (entorno, servicio, credencial_id, certificado_sha256, revision). */
+export function createFiscalTicketCache(options: {
+  now?:()=>number;timeoutMs?:number;capacity?:number;environment?:FiscalEnvironment;scopeMode?:FiscalTicketCacheScopeMode
+} = {}): {
   get:(binding:Readonly<FiscalWorkerBinding>,load:WsaaTicketLoader)=>Promise<PrivateWsaaTicket>
 } {
   const now=options.now??Date.now,timeoutMs=options.timeoutMs??15000,capacity=options.capacity??32
+  const expectedEnv=options.environment??'HOMOLOGACION',scopeMode=options.scopeMode??'TENANT_ISOLATED'
+  if(!isFiscalEnvironment(expectedEnv)||!['TENANT_ISOLATED','DELEGATED_CERTIFICATE'].includes(scopeMode))return fail()
   if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>40000||!Number.isSafeInteger(capacity)||capacity<1||capacity>128)return fail()
   const entries=new Map<string,Entry>()
   return {async get(binding,load){
     const b=Object.freeze({...binding}),time=now()
-    if(!Number.isSafeInteger(time)||b.version!==1||b.entorno!=='HOMOLOGACION'||b.servicio!=='wsfe'
+    if(!Number.isSafeInteger(time)||b.version!==1||b.entorno!==expectedEnv||b.servicio!=='wsfe'
       ||typeof b.certificado_sha256!=='string'||!/^[0-9a-f]{64}$/.test(b.certificado_sha256)
       ||!uuid(b.credencial_id)||!uuid(b.kiosco_id)
       ||typeof b.cuit_emisor!=='string'||!/^\d{11}$/.test(b.cuit_emisor)
       ||!Number.isSafeInteger(b.revision)||b.revision<1||!Number.isSafeInteger(b.punto_venta)||b.punto_venta<1||b.punto_venta>99999)return fail()
-    const key=JSON.stringify([b.kiosco_id,b.entorno,b.servicio,b.cuit_emisor,b.punto_venta,b.credencial_id,b.certificado_sha256,b.revision])
+    const key=scopeMode==='DELEGATED_CERTIFICATE'
+      ? JSON.stringify([b.entorno,b.servicio,b.credencial_id,b.certificado_sha256,b.revision])
+      : JSON.stringify([b.kiosco_id,b.entorno,b.servicio,b.cuit_emisor,b.punto_venta,b.credencial_id,b.certificado_sha256,b.revision])
     const existing=entries.get(key)
     if(existing?.pending)return existing.pending
     if(existing?.ticket&&existing.expiresAt>time+60000)return existing.ticket
@@ -40,7 +50,8 @@ export function createFiscalTicketCache(options: {now?:()=>number;timeoutMs?:num
     const validated=source.then(value=>{
       if(timedOut)return fail()
       const current=now()
-      if(value.entorno!==b.entorno||value.servicio!==b.servicio||value.cuitEmisor!==b.cuit_emisor
+      const cuitMatches=scopeMode==='DELEGATED_CERTIFICATE' || value.cuitEmisor===b.cuit_emisor
+      if(value.entorno!==b.entorno||value.servicio!==b.servicio||!cuitMatches
         ||value.credencialId!==b.credencial_id||value.certificadoSha256!==b.certificado_sha256
         ||!Number.isSafeInteger(current)||!Number.isSafeInteger(value.expiresAt)||value.expiresAt<=current
         ||typeof value.token!=='string'||typeof value.sign!=='string'

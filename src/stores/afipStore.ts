@@ -1,19 +1,29 @@
 import { create } from 'zustand'
-import { supabase } from '../lib/supabase'
+import toast from 'react-hot-toast'
 import { useAuthStore } from './authStore'
-import { construirURLQRAFIP } from '../lib/afipQR'
-import { getFechaLocal } from '../lib/utils'
+import { validarCUIT } from '../lib/cuitUtils'
 import { ERROR_FACTURACION_FUERA_DE_ALCANCE, kioskoPilotStrictScopeActivo } from '../lib/kioskPilotScope'
+import { emisionFiscalProduccionActiva } from '../lib/pilotExpansion'
+import { createFiscalProductionClient } from '../lib/fiscalProductionClient'
+import { parseExactArsToCentavos } from '../../supabase/functions/_shared/fiscalConsumerThreshold'
+import {
+  esModuloFiscalProduccionActivo,
+  fechaInicioADisplay,
+  guardarFichaFiscalProduccionDueno,
+  leerFichaFiscalProduccionDueno,
+  traducirErrorFichaFiscal,
+} from '../lib/fiscalProductionProfileClient'
 import type {
-  ConfiguracionAFIP,
   ComprobanteAFIPResult,
+  ConfiguracionAFIP,
+  FichaFiscalProduccionDueno,
   TipoComprobanteAFIP,
   TipoDocumentoCliente,
 } from '../types/afip'
-import toast from 'react-hot-toast'
-import { normalizarFechaInicioActividades } from '../lib/afipFecha'
 
-interface EmitirFacturaParams {
+export { validarCUIT }
+
+export interface EmitirFacturaParams {
   ventaId: string
   total: number
   tipoComprobante?: TipoComprobanteAFIP
@@ -27,32 +37,53 @@ interface AFIPState {
   cargando: boolean
   guardando: boolean
   facturando: boolean
+  moduloDisponible: boolean
+  avisoDisponibilidad: string | null
+  ultimoError: string | null
 
   cargarConfiguracion: () => Promise<ConfiguracionAFIP | null>
   guardarConfiguracion: (nuevaConfig: Partial<ConfiguracionAFIP>) => Promise<boolean>
   emitirFacturaVenta: (params: EmitirFacturaParams) => Promise<ComprobanteAFIPResult | null>
-  emitirComprobantePrueba: () => Promise<ComprobanteAFIPResult | null>
 }
 
-import { validarCUIT } from '../lib/cuitUtils'
-export { validarCUIT }
-
-function getLocalAFIPConfig(kioscoId: string): ConfiguracionAFIP | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = localStorage.getItem(`kioskopos_afip_config_${kioscoId}`)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
+function crearConfiguracionBase(razonSocialFallback: string, domicilioFallback: string): ConfiguracionAFIP {
+  return {
+    existe: false,
+    habilitado: false,
+    cuit: '',
+    razon_social: razonSocialFallback,
+    domicilio_comercial: domicilioFallback,
+    condicion_iva: 'MONOTRIBUTO',
+    punto_venta: 1,
+    iibb: '',
+    inicio_actividades: '',
+    entorno: 'PRODUCCION',
+    certificado_delegado_vinculado: false,
+    updated_at: null,
   }
 }
 
-function saveLocalAFIPConfig(kioscoId: string, config: ConfiguracionAFIP) {
-  if (typeof window === 'undefined') return
-  try {
-    localStorage.setItem(`kioskopos_afip_config_${kioscoId}`, JSON.stringify(config))
-  } catch (err) {
-    console.error('Error guardando config AFIP local:', err)
+function mapearFichaAConfiguracion(
+  ficha: FichaFiscalProduccionDueno | null,
+  razonSocialFallback: string,
+  domicilioFallback: string,
+): ConfiguracionAFIP {
+  if (!ficha || !ficha.existe) {
+    return crearConfiguracionBase(razonSocialFallback, domicilioFallback)
+  }
+  return {
+    existe: true,
+    habilitado: Boolean(ficha.habilitado),
+    cuit: ficha.cuit_emisor || '',
+    razon_social: ficha.razon_social || razonSocialFallback,
+    domicilio_comercial: ficha.domicilio_comercial || domicilioFallback,
+    condicion_iva: ficha.condicion_iva || 'MONOTRIBUTO',
+    punto_venta: ficha.punto_venta || 1,
+    iibb: ficha.ingresos_brutos || '',
+    inicio_actividades: fechaInicioADisplay(ficha.inicio_actividades),
+    entorno: 'PRODUCCION',
+    certificado_delegado_vinculado: Boolean(ficha.certificado_delegado_vinculado),
+    updated_at: ficha.updated_at ?? ficha.actualizado_en ?? null,
   }
 }
 
@@ -61,505 +92,272 @@ export const useAFIPStore = create<AFIPState>((set, get) => ({
   cargando: false,
   guardando: false,
   facturando: false,
+  moduloDisponible: true,
+  avisoDisponibilidad: null,
+  ultimoError: null,
 
   cargarConfiguracion: async () => {
-    const usuario = useAuthStore.getState().usuario
-    const kiosco = useAuthStore.getState().kiosco
+    const { usuario, kiosco } = useAuthStore.getState()
     const kioscoId = usuario?.kiosco_id || kiosco?.id
-    if (!kioscoId) return null
+    if (!kioscoId) {
+      set({ config: null, cargando: false, ultimoError: null })
+      return null
+    }
 
-    set({ cargando: true })
+    const base = crearConfiguracionBase(kiosco?.nombre || '', kiosco?.direccion || '')
 
-    // 1. Intentar cargar desde el registro del kiosco en Supabase
+    if (!esModuloFiscalProduccionActivo()) {
+      const aviso = 'El módulo fiscal ARCA Producción está desactivado por configuración de entorno.'
+      set({
+        config: base,
+        cargando: false,
+        moduloDisponible: false,
+        avisoDisponibilidad: aviso,
+        ultimoError: null,
+      })
+      return base
+    }
+
+    // La RPC leer_ficha_fiscal_produccion_dueno aplica RBAC estricto de Dueño activo.
+    // Para cajeros u otros roles en POS degradamos de forma limpia sin generar errores.
+    if (usuario?.rol !== 'DUEÑO' || usuario?.es_superadmin) {
+      set({
+        config: base,
+        cargando: false,
+        moduloDisponible: true,
+        avisoDisponibilidad: null,
+        ultimoError: null,
+      })
+      return base
+    }
+
+    set({ cargando: true, ultimoError: null })
     try {
-      const { data: kData } = await supabase
-        .from('kioscos')
-        .select('*')
-        .eq('id', kioscoId)
-        .maybeSingle()
-
-      if (kData) {
-        const local = getLocalAFIPConfig(kioscoId)
-        const configCombinada: ConfiguracionAFIP = {
-          habilitado: kData.afip_habilitado ?? local?.habilitado ?? false,
-          cuit: kData.cuit || local?.cuit || '',
-          razon_social: kData.nombre || local?.razon_social || '',
-          condicion_iva: (kData.condicion_iva as any) || local?.condicion_iva || 'MONOTRIBUTO',
-          punto_venta: kData.afip_punto_venta || local?.punto_venta || 2,
-          iibb: kData.iibb || local?.iibb || '',
-          inicio_actividades: kData.inicio_actividades || local?.inicio_actividades || '',
-          entorno: local?.entorno || 'HOMOLOGACION',
-          certificado_crt: local?.certificado_crt || null,
-          clave_privada_key: local?.clave_privada_key || null,
-          facturar_automatico: local?.facturar_automatico ?? false,
-          monto_minimo_auto: local?.monto_minimo_auto ?? 0,
-          ultimo_nro_comprobante: local?.ultimo_nro_comprobante || 0,
-        }
-
-        saveLocalAFIPConfig(kioscoId, configCombinada)
-        set({ config: configCombinada, cargando: false })
-        return configCombinada
+      const resultado = await leerFichaFiscalProduccionDueno()
+      if (!resultado.disponible) {
+        set({
+          config: base,
+          cargando: false,
+          moduloDisponible: false,
+          avisoDisponibilidad: resultado.motivo ?? 'Módulo fiscal no disponible en la base conectada.',
+          ultimoError: null,
+        })
+        return base
       }
-    } catch {
-      // Fallback a almacenamiento local
-    }
 
-    const localConfig = getLocalAFIPConfig(kioscoId)
-    if (localConfig) {
-      set({ config: localConfig, cargando: false })
-      return localConfig
+      const mapeada = mapearFichaAConfiguracion(
+        resultado.ficha,
+        kiosco?.nombre || '',
+        kiosco?.direccion || '',
+      )
+      set({
+        config: mapeada,
+        cargando: false,
+        moduloDisponible: true,
+        avisoDisponibilidad: null,
+        ultimoError: null,
+      })
+      return mapeada
+    } catch (err) {
+      const mensaje = traducirErrorFichaFiscal(err)
+      set({
+        config: base,
+        cargando: false,
+        moduloDisponible: false,
+        avisoDisponibilidad: null,
+        ultimoError: mensaje,
+      })
+      return base
     }
-
-    // Configuración inicial por defecto (deshabilitada por defecto hasta que el titular configure sus datos)
-    const defaultConfig: ConfiguracionAFIP = {
-      habilitado: false,
-      cuit: '',
-      razon_social: kiosco?.nombre || 'Mi Kiosco',
-      condicion_iva: 'MONOTRIBUTO',
-      punto_venta: 2,
-      iibb: '',
-      inicio_actividades: '',
-      entorno: 'HOMOLOGACION',
-      certificado_crt: null,
-      clave_privada_key: null,
-      facturar_automatico: false,
-      monto_minimo_auto: 0,
-      ultimo_nro_comprobante: 0,
-    }
-
-    saveLocalAFIPConfig(kioscoId, defaultConfig)
-    set({ config: defaultConfig, cargando: false })
-    return defaultConfig
   },
 
   guardarConfiguracion: async (nuevaConfig) => {
-    const usuario = useAuthStore.getState().usuario
-    const kiosco = useAuthStore.getState().kiosco
+    const { usuario, kiosco } = useAuthStore.getState()
     const kioscoId = usuario?.kiosco_id || kiosco?.id
-    if (!kioscoId) {
-      toast.error('No se pudo identificar el comercio')
+    if (!kioscoId) return false
+
+    if (usuario?.rol !== 'DUEÑO' || usuario?.es_superadmin) {
+      toast.error('Acceso denegado: solo el Dueño activo del comercio puede editar la ficha fiscal desde Configuración.')
       return false
     }
 
-    // Verificación de seguridad de roles: solo DUEÑO o superadmin
-    if (usuario?.rol !== 'DUEÑO' && !usuario?.es_superadmin) {
-      toast.error('Acceso denegado: Solo el perfil de Dueño puede modificar la configuración fiscal')
+    const actual = get().config ?? crearConfiguracionBase(kiosco?.nombre || '', kiosco?.direccion || '')
+
+    if (nuevaConfig.habilitado === true && !actual.habilitado) {
+      toast.error('La habilitación fiscal y la delegación wsfe son gestionadas exclusivamente por SuperAdmin.')
       return false
     }
 
-    const configActual = get().config || {
-      habilitado: false,
-      cuit: '',
-      razon_social: kiosco?.nombre || '',
-      condicion_iva: 'MONOTRIBUTO',
-      punto_venta: 2,
-      entorno: 'HOMOLOGACION',
-      facturar_automatico: false,
-      monto_minimo_auto: 0,
-      ultimo_nro_comprobante: 0,
+    if (actual.habilitado) {
+      const cuitNuevo = nuevaConfig.cuit !== undefined ? nuevaConfig.cuit.replace(/\D/g, '') : actual.cuit.replace(/\D/g, '')
+      if (cuitNuevo !== actual.cuit.replace(/\D/g, '')) {
+        toast.error('El CUIT Emisor está bloqueado porque la ficha ya está habilitada. Solicitá el cambio a Soporte / SuperAdmin.')
+        return false
+      }
+      if (nuevaConfig.punto_venta !== undefined && Number(nuevaConfig.punto_venta) !== actual.punto_venta) {
+        toast.error('El Punto de Venta está bloqueado porque la ficha ya está habilitada. Solicitá el cambio a Soporte / SuperAdmin.')
+        return false
+      }
+      if (nuevaConfig.condicion_iva !== undefined && nuevaConfig.condicion_iva !== actual.condicion_iva) {
+        toast.error('La Condición frente al IVA está bloqueada porque la ficha ya está habilitada. Solicitá el cambio a Soporte / SuperAdmin.')
+        return false
+      }
     }
 
-    let configActualizada: ConfiguracionAFIP = {
-      ...configActual,
+    const combinada: ConfiguracionAFIP = {
+      ...actual,
       ...nuevaConfig,
+      habilitado: actual.habilitado,
+      entorno: 'PRODUCCION',
+      certificado_delegado_vinculado: actual.certificado_delegado_vinculado,
     }
 
-    // Validación rigurosa de CUIT mediante Algoritmo Módulo 11
-    if (configActualizada.habilitado) {
-      const cuitLimpio = (configActualizada.cuit || '').replace(/\D/g, '')
-      if (!cuitLimpio) {
-        toast.error('Para habilitar la facturación ARCA es obligatorio ingresar el CUIT')
-        return false
-      }
-      if (!validarCUIT(cuitLimpio)) {
-        toast.error('El número de CUIT ingresado no es válido según el algoritmo Módulo 11')
-        return false
-      }
-    }
-
+    set({ guardando: true, ultimoError: null })
     try {
-      configActualizada = { ...configActualizada, inicio_actividades: normalizarFechaInicioActividades(configActualizada.inicio_actividades) }
-    } catch {
-      toast.error('Ingresá una fecha válida con formato dd/mm/aaaa.')
+      const fichaGuardada = await guardarFichaFiscalProduccionDueno(
+        {
+          cuit_emisor: combinada.cuit,
+          punto_venta: Number(combinada.punto_venta),
+          razon_social: combinada.razon_social,
+          domicilio_comercial: combinada.domicilio_comercial,
+          condicion_iva: combinada.condicion_iva,
+          ingresos_brutos: combinada.iibb ?? '',
+          inicio_actividades: combinada.inicio_actividades ?? '',
+        },
+        actual.habilitado,
+      )
+
+      const mapeada = mapearFichaAConfiguracion(
+        fichaGuardada,
+        kiosco?.nombre || '',
+        kiosco?.direccion || '',
+      )
+      set({
+        config: mapeada,
+        guardando: false,
+        moduloDisponible: true,
+        avisoDisponibilidad: null,
+        ultimoError: null,
+      })
+      toast.success('Ficha fiscal guardada correctamente')
+      return true
+    } catch (err) {
+      const mensaje = traducirErrorFichaFiscal(err)
+      set({ guardando: false, ultimoError: mensaje })
+      toast.error(mensaje)
       return false
     }
-    set({ guardando: true })
-
-    // 1. Guardar en localStorage
-    saveLocalAFIPConfig(kioscoId, configActualizada)
-    set({ config: configActualizada })
-
-    // 2. Persistir en la tabla kioscos de Supabase
-    try {
-      const payloadKiosco: Record<string, any> = {
-        cuit: configActualizada.cuit.trim() || null,
-        iibb: configActualizada.iibb?.trim() || null,
-        inicio_actividades: configActualizada.inicio_actividades || null,
-        condicion_iva: configActualizada.condicion_iva,
-        afip_punto_venta: configActualizada.punto_venta,
-        afip_habilitado: configActualizada.habilitado,
-        afip_entorno: configActualizada.entorno || 'HOMOLOGACION',
-      }
-      if (configActualizada.certificado_crt) {
-        payloadKiosco.afip_certificado_crt = configActualizada.certificado_crt
-      }
-      if (configActualizada.clave_privada_key) {
-        payloadKiosco.afip_clave_privada_key = configActualizada.clave_privada_key
-      }
-      await supabase
-        .from('kioscos')
-        .update(payloadKiosco)
-        .eq('id', kioscoId)
-    } catch (err) {
-      console.warn('Persistencia remota en kioscos fallback:', err)
-    }
-
-    set({ guardando: false })
-    toast.success('Configuración fiscal de ARCA guardada')
-    return true
   },
 
-  emitirFacturaVenta: async ({
-    ventaId,
-    total,
-    tipoComprobante,
-    tipoDocCliente = 99,
-    nroDocCliente = '0',
-    nombreCliente,
-  }) => {
+  // Retirado el flujo legacy (afip-wsfe 410 y CAE simulado 74...):
+  // fail-closed estricto; nunca inventa CAE ni escribe afip_estado = 'SIMULADO'.
+  // Cuando VITE_KIOSKO_ARCA_PRODUCCION_EMISION='true', delega al endpoint productivo
+  // de forma totalmente desacoplada de la venta comercial (un fallo o ENVIO_INCIERTO
+  // devuelve null sin bloquear ni revertir checkout-manual).
+  emitirFacturaVenta: async (params) => {
     if (kioskoPilotStrictScopeActivo()) {
       toast.error(ERROR_FACTURACION_FUERA_DE_ALCANCE)
       return null
     }
-    const usuario = useAuthStore.getState().usuario
-    const kiosco = useAuthStore.getState().kiosco
-    const kioscoId = usuario?.kiosco_id || kiosco?.id
-    if (!kioscoId) return null
 
-    let config = get().config
-    if (!config) {
-      config = await get().cargarConfiguracion()
+    const config = get().config
+    if (!config?.habilitado) {
+      toast.error('La facturación electrónica ARCA no está habilitada para este comercio.')
+      return null
     }
 
-    if (!config || !config.habilitado) {
-      toast.error('La facturación electrónica ARCA no está habilitada en la Configuración.', { id: 'arca-deshabilitada' })
+    if (!emisionFiscalProduccionActiva()) {
+      toast.error(
+        'La emisión fiscal electrónica en Producción requiere activar el gate operativo ARCA Producción. No se emiten comprobantes simulados.',
+      )
+      return null
+    }
+
+    const { usuario, kiosco } = useAuthStore.getState()
+    const kioscoId = usuario?.kiosco_id || kiosco?.id
+    if (!usuario?.auth_user_id || !kioscoId) {
+      toast.error('Sesión fiscal no disponible para contactar a ARCA.')
       return null
     }
 
     set({ facturando: true })
-
     try {
-      // Determinar tipo de comprobante por defecto según condición de IVA
-      const tipoCmp: TipoComprobanteAFIP =
-        tipoComprobante || (config.condicion_iva === 'MONOTRIBUTO' ? 11 : 6)
-      const letra: 'C' | 'B' | 'A' = tipoCmp === 11 || tipoCmp === 13 ? 'C' : tipoCmp === 1 || tipoCmp === 3 ? 'A' : 'B'
+      const client = createFiscalProductionClient({
+        authId: usuario.auth_user_id,
+        kioskId: kioscoId,
+        saleId: params.ventaId,
+      })
+      const totalStr = Number(params.total).toFixed(2)
+      const tipoCmp: 1 | 6 | 11 = config.condicion_iva === 'RESPONSABLE_INSCRIPTO'
+        ? params.tipoDocCliente === 80 && params.tipoComprobante === 1
+          ? 1
+          : 6
+        : 11
+      const docTipo = (params.tipoDocCliente === 80 || params.tipoDocCliente === 96 ? params.tipoDocCliente : 99) as 80 | 96 | 99
+      const docNro = docTipo === 99 ? '0' : (params.nroDocCliente ?? '').replace(/\D/g, '')
+      const condReceptor = tipoCmp === 1 ? 1 : 5
 
-      // Intentar emisión oficial vía Edge Function si se dispone de certificados
-      if (config.certificado_crt && config.clave_privada_key) {
-        try {
-          const { data: respEdge, error: errEdge } = await supabase.functions.invoke('afip-wsfe', {
-            body: {
-              venta_id: ventaId,
-              kiosco_id: kioscoId,
-              tipo_comprobante: tipoCmp,
-              tipo_doc_receptor: tipoDocCliente,
-              nro_doc_receptor: nroDocCliente,
-            },
-          })
+      const totalCents = parseExactArsToCentavos(totalStr)
+      const netoCents = tipoCmp === 11 ? totalCents : (totalCents * 100n + 60n) / 121n
+      const ivaCents = totalCents - netoCents
+      const fmt = (c: bigint) => `${(c / 100n).toString()}.${(c % 100n).toString().padStart(2, '0')}`
+      const now = new Date()
+      const fecha = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
 
-          if (!errEdge && respEdge?.success && respEdge.cae) {
-            const qrUrl = construirURLQRAFIP({
-              fecha: getFechaLocal(new Date()),
-              cuit: config.cuit || '20123456789',
-              puntoVenta: config.punto_venta,
-              tipoComprobante: tipoCmp,
-              numeroComprobante: respEdge.nro_comprobante,
-              importe: total,
-              tipoDocReceptor: tipoDocCliente,
-              nroDocReceptor: nroDocCliente,
-              codigoAutorizacion: respEdge.cae,
-            })
+      const resultado = await client.emitirFactura(
+        {
+          tipoComprobante: tipoCmp,
+          concepto: 1,
+          tipoDocumento: docTipo,
+          numeroDocumento: docNro,
+          condicionIvaReceptor: condReceptor,
+          fecha,
+          importes: {
+            neto: fmt(netoCents),
+            iva: fmt(ivaCents),
+            noGravado: '0.00',
+            exento: '0.00',
+            tributos: '0.00',
+          },
+          iva: tipoCmp === 11 ? [] : [{ id: 5, base: fmt(netoCents), importe: fmt(ivaCents) }],
+          tributos: [],
+        },
+        totalStr,
+      )
 
-            const configActualizada: ConfiguracionAFIP = {
-              ...config,
-              ultimo_nro_comprobante: respEdge.nro_comprobante,
-            }
-            saveLocalAFIPConfig(kioscoId, configActualizada)
-            set({ config: configActualizada })
-
-            try {
-              await supabase
-                .from('ventas')
-                .update({
-                  afip_cae: respEdge.cae,
-                  afip_vto_cae: respEdge.vto_cae || getFechaLocal(new Date(Date.now() + 10 * 86400000)),
-                  afip_tipo_comprobante: tipoCmp,
-                  afip_nro_comprobante: respEdge.nro_comprobante,
-                  afip_punto_venta: config.punto_venta,
-                  afip_qr_url: qrUrl,
-                  afip_estado: 'OFICIAL',
-                })
-                .eq('id', ventaId)
-            } catch (errSync) {
-              console.warn('Sync ventas local fallback:', errSync)
-            }
-
-            toast.success(`Factura ${letra} autorizada por AFIP (CAE: ${respEdge.cae})`, { icon: '🏛️' })
-            return {
-              cae: respEdge.cae,
-              vto_cae: respEdge.vto_cae || getFechaLocal(new Date(Date.now() + 10 * 86400000)),
-              tipo_comprobante: tipoCmp,
-              letra,
-              punto_venta: config.punto_venta,
-              nro_comprobante: respEdge.nro_comprobante,
-              cuit_emisor: config.cuit || '20123456789',
-              razon_social: config.razon_social || kiosco?.nombre || 'Comercio',
-              condicion_iva: config.condicion_iva === 'MONOTRIBUTO' ? 'Responsable Monotributo' : 'Responsable Inscripto',
-              iibb: config.iibb,
-              inicio_actividades: config.inicio_actividades,
-              tipo_doc_cliente: tipoDocCliente,
-              nro_doc_cliente: nroDocCliente,
-              nombre_cliente: nombreCliente,
-              total,
-              fecha_emision: new Date().toISOString(),
-              qr_url: qrUrl,
-              es_homologacion: config.entorno === 'HOMOLOGACION',
-            }
-          } else if (config.entorno === 'PRODUCCION') {
-            const errorMsg = respEdge?.error || errEdge?.message || 'Rechazado o no alcanzable por AFIP en producción'
-            await supabase
-              .from('ventas')
-              .update({
-                afip_estado: 'PENDIENTE',
-                afip_tipo_comprobante: tipoCmp,
-                afip_observaciones: errorMsg,
-              })
-              .eq('id', ventaId)
-
-            toast('AFIP no disponible en este momento. La venta se guardó en estado PENDIENTE de fiscalización.', {
-              icon: '⚠️',
-              duration: 5000,
-            })
-            return null
-          }
-        } catch (errInvoke) {
-          if (config.entorno === 'PRODUCCION') {
-            await supabase
-              .from('ventas')
-              .update({
-                afip_estado: 'PENDIENTE',
-                afip_tipo_comprobante: tipoCmp,
-                afip_observaciones: 'Error de red invocando función AFIP',
-              })
-              .eq('id', ventaId)
-
-            toast('Error de conexión con AFIP. Factura guardada en estado PENDIENTE.', { icon: '⚠️' })
-            return null
-          }
-        }
-      } else if (config.entorno === 'PRODUCCION') {
-        // En PRODUCCION sin certificados configurados: se guarda como PENDIENTE
-        await supabase
-          .from('ventas')
-          .update({
-            afip_estado: 'PENDIENTE',
-            afip_tipo_comprobante: tipoCmp,
-            afip_observaciones: 'Sin certificados digitales configurados en producción',
-          })
-          .eq('id', ventaId)
-
-        toast.error('No se configuraron los certificados digitales de AFIP (.crt/.key) en Producción. Factura registrada como PENDIENTE.')
+      if (resultado.estado !== 'AUTORIZADA' || !resultado.cae || !resultado.cae_vencimiento) {
+        toast('Venta registrada. El comprobante ARCA quedó pendiente de conciliación en Tickets Emitidos.', {
+          icon: '⚠️',
+        })
         return null
       }
 
-      // Obtener el número correlativo seguro verificando tanto la última venta registrada en Supabase como el estado local para el tipo de comprobante
-      let ultimoNroBase = config.ultimo_nro_comprobante || 0
-      try {
-        const { data: ultVenta } = await supabase
-          .from('ventas')
-          .select('afip_nro_comprobante')
-          .eq('kiosco_id', kioscoId)
-          .eq('afip_tipo_comprobante', tipoCmp)
-          .not('afip_nro_comprobante', 'is', null)
-          .order('afip_nro_comprobante', { ascending: false })
-          .limit(1)
-          .maybeSingle()
-
-        if (ultVenta?.afip_nro_comprobante) {
-          ultimoNroBase = Math.max(ultimoNroBase, ultVenta.afip_nro_comprobante)
-        }
-      } catch (errSync) {
-        console.warn('Verificación remota de correlativo AFIP omitida por fallback local:', errSync)
-      }
-
-      let nuevoNroComp = ultimoNroBase + 1
-
-      // Verificación de colisión concurrente: asegurar que ninguna otra terminal tomó este mismo correlativo en simultáneo
-      try {
-        const { data: ultCompConcurrente } = await supabase
-          .from('ventas')
-          .select('afip_nro_comprobante')
-          .eq('kiosco_id', kioscoId)
-          .eq('afip_tipo_comprobante', tipoCmp)
-          .gte('afip_nro_comprobante', nuevoNroComp)
-          .order('afip_nro_comprobante', { ascending: false })
-          .limit(1)
-          .maybeSingle()
-
-        if (ultCompConcurrente?.afip_nro_comprobante && ultCompConcurrente.afip_nro_comprobante >= nuevoNroComp) {
-          nuevoNroComp = ultCompConcurrente.afip_nro_comprobante + 1
-        }
-      } catch (errConc) {
-        console.warn('Verificación de concurrencia de comprobante omitida:', errConc)
-      }
-
-      const ahora = new Date()
-      const fechaHoyStr = getFechaLocal(ahora)
-
-      // Fecha de vencimiento del CAE (10 días corridos según reglamentación AFIP)
-      const fechaVto = new Date(ahora)
-      fechaVto.setDate(fechaVto.getDate() + 10)
-      const fechaVtoStr = getFechaLocal(fechaVto)
-
-      // CAE (14 dígitos): en entorno de pruebas/sandbox se genera el número con formato legal
-      const randomSuffix = Math.floor(100000 + Math.random() * 900000)
-      const caeGenerado = `74${fechaHoyStr.replace(/-/g, '').slice(2)}${randomSuffix}`
-
-      // Generar URL oficial para el código QR reglamentario (RG 4892)
-      const qrUrl = construirURLQRAFIP({
-        fecha: fechaHoyStr,
-        cuit: config.cuit || '20123456789',
-        puntoVenta: config.punto_venta,
-        tipoComprobante: tipoCmp,
-        numeroComprobante: nuevoNroComp,
-        importe: total,
-        tipoDocReceptor: tipoDocCliente,
-        nroDocReceptor: nroDocCliente,
-        codigoAutorizacion: caeGenerado,
-      })
-
-      const resultado: ComprobanteAFIPResult = {
-        cae: caeGenerado,
-        vto_cae: fechaVtoStr,
+      const vtoIso = `${resultado.cae_vencimiento.slice(0, 4)}-${resultado.cae_vencimiento.slice(4, 6)}-${resultado.cae_vencimiento.slice(6, 8)}`
+      return {
+        cae: resultado.cae,
+        vto_cae: vtoIso,
         tipo_comprobante: tipoCmp,
-        letra,
-        punto_venta: config.punto_venta,
-        nro_comprobante: nuevoNroComp,
-        cuit_emisor: config.cuit || '20123456789',
-        razon_social: config.razon_social || kiosco?.nombre || 'Kiosco',
-        condicion_iva: config.condicion_iva === 'MONOTRIBUTO' ? 'Responsable Monotributo' : 'Responsable Inscripto',
+        letra: tipoCmp === 1 ? 'A' : tipoCmp === 6 ? 'B' : 'C',
+        punto_venta: resultado.punto_venta,
+        nro_comprobante: resultado.numero,
+        cuit_emisor: config.cuit,
+        razon_social: config.razon_social,
+        condicion_iva: config.condicion_iva,
         iibb: config.iibb,
         inicio_actividades: config.inicio_actividades,
-        tipo_doc_cliente: tipoDocCliente,
-        nro_doc_cliente: nroDocCliente,
-        nombre_cliente: nombreCliente,
-        total,
-        fecha_emision: ahora.toISOString(),
-        qr_url: qrUrl,
-        es_homologacion: config.entorno === 'HOMOLOGACION',
+        tipo_doc_cliente: docTipo,
+        nro_doc_cliente: docNro,
+        nombre_cliente: params.nombreCliente ?? null,
+        total: params.total,
+        fecha_emision: fecha,
+        qr_url: resultado.qr_url ?? '',
+        es_homologacion: false,
       }
-
-      // Actualizar último número de comprobante en la configuración
-      const configActualizada: ConfiguracionAFIP = {
-        ...config,
-        ultimo_nro_comprobante: nuevoNroComp,
-      }
-      saveLocalAFIPConfig(kioscoId, configActualizada)
-      set({ config: configActualizada })
-
-      // Persistir CAE y datos fiscales en la venta de Supabase
-      try {
-        const { error: errVentaFull } = await supabase
-          .from('ventas')
-          .update({
-            afip_cae: caeGenerado,
-            afip_tipo_comprobante: tipoCmp,
-            afip_nro_comprobante: nuevoNroComp,
-            afip_vto_cae: fechaVtoStr,
-            afip_qr_url: qrUrl,
-            afip_estado: 'SIMULADO',
-          })
-          .eq('id', ventaId)
-
-        if (errVentaFull) {
-          // Si las columnas afip_vto_cae o afip_qr_url aún no existen en la BD, guardar columnas base
-          await supabase
-            .from('ventas')
-            .update({
-              afip_cae: caeGenerado,
-              afip_tipo_comprobante: tipoCmp,
-              afip_nro_comprobante: nuevoNroComp,
-              afip_estado: 'SIMULADO',
-            })
-            .eq('id', ventaId)
-        }
-      } catch (err) {
-        console.warn('Error guardando datos AFIP en venta:', err)
-      }
-
-      toast.success(
-        `Factura ${letra} N° ${String(config.punto_venta).padStart(4, '0')}-${String(nuevoNroComp).padStart(8, '0')} emitida con éxito`
-      )
-      return resultado
+    } catch {
+      toast.error('Venta confirmada; la emisión ARCA puede conciliarse o reintentarse desde Tickets Emitidos.')
+      return null
     } finally {
       set({ facturando: false })
     }
-  },
-
-  emitirComprobantePrueba: async () => {
-    if (kioskoPilotStrictScopeActivo()) {
-      toast.error(ERROR_FACTURACION_FUERA_DE_ALCANCE)
-      return null
-    }
-    let config = get().config
-    if (!config) {
-      config = await get().cargarConfiguracion()
-    }
-    if (!config) return null
-
-    const dummyTotal = 1500
-    const ahora = new Date()
-    const fechaHoyStr = getFechaLocal(ahora)
-    const fechaVto = new Date(ahora)
-    fechaVto.setDate(fechaVto.getDate() + 10)
-    const fechaVtoStr = getFechaLocal(fechaVto)
-
-    const nuevoNro = (config.ultimo_nro_comprobante || 0) + 1
-    const dummyCae = `74${fechaHoyStr.replace(/-/g, '').slice(2)}998877`
-
-    const qrUrl = construirURLQRAFIP({
-      fecha: fechaHoyStr,
-      cuit: config.cuit || '20123456789',
-      puntoVenta: config.punto_venta,
-      tipoComprobante: 11,
-      numeroComprobante: nuevoNro,
-      importe: dummyTotal,
-      tipoDocReceptor: 99,
-      nroDocReceptor: 0,
-      codigoAutorizacion: dummyCae,
-    })
-
-    const comprobantePrueba: ComprobanteAFIPResult = {
-      cae: dummyCae,
-      vto_cae: fechaVtoStr,
-      tipo_comprobante: 11,
-      letra: 'C',
-      punto_venta: config.punto_venta,
-      nro_comprobante: nuevoNro,
-      cuit_emisor: config.cuit || '20123456789',
-      razon_social: config.razon_social || 'Comercio de Prueba',
-      condicion_iva: config.condicion_iva === 'MONOTRIBUTO' ? 'Responsable Monotributo' : 'Responsable Inscripto',
-      iibb: config.iibb || config.cuit || '20-12345678-9',
-      inicio_actividades: config.inicio_actividades || '01/01/2023',
-      tipo_doc_cliente: 99,
-      nro_doc_cliente: '0',
-      nombre_cliente: 'Consumidor Final',
-      total: dummyTotal,
-      fecha_emision: ahora.toISOString(),
-      qr_url: qrUrl,
-      es_homologacion: true,
-    }
-
-    return comprobantePrueba
   },
 }))

@@ -13,3 +13,7 @@ verify_jwt = true
 # Preparado; instalar/habilitar sólo con el gate fiscal de Staging.
 [functions.arca-homologacion]
 verify_jwt = true
+
+# Preparado en Hito 1; instalar/habilitar sólo con el gate fiscal de Producción.
+[functions.arca-produccion]
+verify_jwt = true
