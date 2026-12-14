@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useDevolucionStore, type VentaConDetalles } from './devolucionStore'
 const mock = vi.hoisted(() => ({ from: vi.fn(), resultado: vi.fn(), insert: vi.fn() }))
 vi.mock('../lib/supabase', () => ({ supabase: { from: mock.from } }))
@@ -16,8 +16,13 @@ const venta: VentaConDetalles = {
 const item = { productoId: 'producto', cantidad: 1, precioUnitario: 100, reingresaStock: true }
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('VITE_KIOSKO_PILOT_STRICT_SCOPE', 'false')
+  vi.stubEnv('VITE_KIOSKO_DEVOLUCIONES_EFECTIVO', 'false')
   const cadena = { select: vi.fn(() => cadena), eq: mock.resultado, insert: mock.insert }
   mock.from.mockReturnValue(cadena)
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 const procesar = (items = [item], kioscoId = 'comercio') => useDevolucionStore.getState().procesarDevolucion({
   venta, itemsADevolver: items, kioscoId, metodoReintegro: 'EFECTIVO_CAJA', motivo: 'CAMBIO_PRODUCTO',

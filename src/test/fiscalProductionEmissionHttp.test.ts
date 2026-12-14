@@ -399,6 +399,142 @@ describe('arca-produccion HTTP: emisión, timeout -> ENVIO_INCIERTO -> conciliac
     expect(ncXml).toBeDefined()
     expect(ncXml).toContain('<CbteAsoc><Tipo>11</Tipo><PtoVta>4</PtoVta><Nro>1</Nro>')
   })
+
+  it('bloquea Brecha A (422 FISCAL_VENTA_CON_DEVOLUCION_COMERCIAL sin llamar a ARCA) y ejecuta Brecha C (APLICAR_NC sin llamadas WSAA/WSFEv1)', async () => {
+    const secrets: Record<string, string | undefined> = {
+      SUPABASE_URL: PROD_URL,
+      ARCA_PROD_BACKEND_ENABLED: 'true',
+      ARCA_PROD_EMISSION_ENABLED: 'true',
+      ARCA_PROD_RECONCILIATION_ENABLED: 'true',
+      ARCA_PROD_CREDIT_ENABLED: 'false',
+    }
+    const fetcher = vi.fn<typeof fetch>()
+    const rpc = vi.fn(async (fn: string, args?: Record<string, unknown>) => {
+      if (fn === 'cargar_contexto_emision_produccion') {
+        return {
+          data: {
+            entorno: 'PRODUCCION',
+            actor_usuario_id: 'u-dueno',
+            actor_rol: 'DUEÑO',
+            venta: {
+              id: VENTA_ID,
+              kiosco_id: KIOSCO_ID,
+              estado: 'COMPLETADA',
+              total: '1500.00',
+              tiene_lineas: true,
+              incluye_recepcion_envases: false,
+              tiene_devolucion_comercial: true,
+              tiene_cae_heredado: false,
+            },
+            emisor: {
+              existe: true,
+              habilitado: true,
+              cuit_emisor: CUIT_EMISOR,
+              punto_venta: 4,
+              condicion_iva: 'MONOTRIBUTO',
+              credencial_id: CRED_ID,
+              certificado_sha256: CERT_SHA,
+              revision: 1,
+            },
+            parametros: { vigente: true, revision: 1, condiciones: [], alicuotas: [] },
+            operacion_activa: null,
+          },
+          error: null,
+        }
+      }
+      if (fn === 'aplicar_comercial_nc_produccion') {
+        return {
+          data: {
+            version: 1,
+            estado: 'APLICACION_NC_REGISTRADA',
+            solicitud_id: args?.p_solicitud_id,
+            devolucion_id: args?.p_solicitud_id,
+            sesion_caja_id: args?.p_sesion_caja_id,
+            importe: '1500.00',
+            reingresa_stock: args?.p_reingresa_stock,
+            egreso_caja_registrado: true,
+            idempotente: false,
+          },
+          error: null,
+        }
+      }
+      throw new Error(`Unexpected RPC: ${fn}`)
+    })
+    const admin: FiscalAuthClient = {
+      auth: {
+        getUser: vi.fn().mockResolvedValue({ data: { user: { id: ACTOR_ID } }, error: null }),
+      },
+      rpc,
+    } as unknown as FiscalAuthClient
+
+    const handler = createFiscalProductionHttpHandler({
+      readSecret: (n) => secrets[n],
+      createAdmin: () => admin,
+      fetcher,
+    })
+
+    // 1. Brecha A: venta con devolución comercial previa -> 422 antes de tocar WSAA/WSFEv1
+    const rBrechaA = await handler(
+      makeProdRequest({
+        accion: 'PREPARAR_EMITIR_FACTURA',
+        venta_id: VENTA_ID,
+        operacion_id: crypto.randomUUID(),
+        intento_id: crypto.randomUUID(),
+        conciliacion_id: crypto.randomUUID(),
+        entrada: {
+          tipoComprobante: 11,
+          concepto: 1,
+          tipoDocumento: 99,
+          numeroDocumento: '0',
+          condicionIvaReceptor: 5,
+          fecha: '20261214',
+          importes: { neto: '1500.00', iva: '0.00', noGravado: '0.00', exento: '0.00', tributos: '0.00' },
+          iva: [],
+        },
+      }),
+    )
+    expect(rBrechaA.status).toBe(422)
+    expect((await rBrechaA.json()).codigo).toBe('FISCAL_VENTA_CON_DEVOLUCION_COMERCIAL')
+    expect(fetcher).not.toHaveBeenCalled()
+
+    // 2. APLICAR_NC con ARCA_PROD_CREDIT_ENABLED=false -> 503 fail-closed
+    const ncSolId = crypto.randomUUID()
+    const cajaId = crypto.randomUUID()
+    const rClosedNc = await handler(
+      makeProdRequest({
+        accion: 'APLICAR_NC',
+        solicitud_id: ncSolId,
+        sesion_caja_id: cajaId,
+        reingresa_stock: true,
+        motivo: 'FALLA_ROTURA',
+      }),
+    )
+    expect(rClosedNc.status).toBe(503)
+    expect((await rClosedNc.json()).codigo).toBe('NOTAS_CREDITO_PRODUCCION_NO_HABILITADAS')
+
+    // 3. APLICAR_NC con ARCA_PROD_CREDIT_ENABLED=true -> 200 APLICACION_NC_REGISTRADA y 0 llamadas a ARCA
+    secrets.ARCA_PROD_CREDIT_ENABLED = 'true'
+    const rApplyNc = await handler(
+      makeProdRequest({
+        accion: 'APLICAR_NC',
+        solicitud_id: ncSolId,
+        sesion_caja_id: cajaId,
+        reingresa_stock: true,
+        motivo: 'FALLA_ROTURA',
+        notas: 'Devolución total con NC',
+      }),
+    )
+    expect(rApplyNc.status).toBe(200)
+    const bodyApply = await rApplyNc.json()
+    expect(bodyApply.resultado).toMatchObject({
+      estado: 'APLICACION_NC_REGISTRADA',
+      solicitud_id: ncSolId,
+      sesion_caja_id: cajaId,
+      reingresa_stock: true,
+      egreso_caja_registrado: true,
+    })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
 })
 
 describe('arca-homologacion HTTP: EMITIR_FACTURA cerrado por defecto y protección estricta de 042', () => {

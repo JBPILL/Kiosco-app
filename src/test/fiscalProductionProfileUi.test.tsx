@@ -197,6 +197,8 @@ describe('FiscalProductionAdminTab (/admin Gestión Fiscal ARCA Multi-Tenant)', 
 
     render(<FiscalProductionAdminTab />)
 
-    expect((await screen.findByRole('status')).textContent).toContain('004')
+    expect(
+      (await screen.findAllByRole('status')).some((el) => el.textContent?.includes('004')),
+    ).toBe(true)
   })
 })
