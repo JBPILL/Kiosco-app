@@ -70,19 +70,19 @@ export function EnvasesPresetsSection({
   return (
     <details
       open={tiposExistentes.length === 0}
-      className="rounded-xl border border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800/70"
+      className="rounded-xl border border-stone-300/90 bg-white shadow-2xs dark:border-gray-700 dark:bg-gray-800/80"
     >
-      <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold">
+      <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-xs sm:text-sm font-bold text-gray-800 dark:text-gray-100">
         <span>Envases precargados (habilitación rápida)</span>
-        <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+        <span className="envase-price-badge rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
           {pendientesDisponibles.length}/{ENVASES_PRESETS.length} disponibles
         </span>
       </summary>
 
-      <div className="space-y-2.5 border-t border-gray-200 p-3 dark:border-gray-700">
+      <div className="space-y-2 border-t border-stone-200/90 p-2.5 dark:border-gray-700">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Ajustá el precio sugerido y habilitá uno o varios envases habituales de kiosco/almacén.
+          <p className="adaptive-modal-help text-xs text-gray-500 dark:text-gray-400">
+            Ajustá el precio sugerido y habilitá uno o varios envases habituales.
           </p>
           <Button
             type="button"
@@ -90,6 +90,7 @@ export function EnvasesPresetsSection({
             variant="primary"
             disabled={disabled || habilitando || seleccionadosValidos.length === 0}
             onClick={() => void habilitarSeleccionados()}
+            className="ml-auto text-xs font-bold"
           >
             {habilitando
               ? 'Habilitando…'
@@ -97,7 +98,7 @@ export function EnvasesPresetsSection({
           </Button>
         </div>
 
-        <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1" role="list" aria-label="Lista de envases precargados">
+        <div className="max-h-[42vh] space-y-1.5 overflow-y-auto pr-1" role="list" aria-label="Lista de envases precargados">
           {ENVASES_PRESETS.map((preset) => {
             const yaExiste = estaHabilitado(preset)
             const precioStr = precios[preset.id] ?? ''
@@ -106,10 +107,10 @@ export function EnvasesPresetsSection({
               <div
                 key={preset.id}
                 role="listitem"
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                   yaExiste
-                    ? 'border-gray-200 bg-gray-50/70 opacity-75 dark:border-gray-700 dark:bg-gray-900/40'
-                    : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900/60'
+                    ? 'border-stone-200 bg-stone-50/70 opacity-75 dark:border-gray-700 dark:bg-gray-900/40'
+                    : 'border-stone-200/90 bg-white hover:border-slate-400/70 dark:border-gray-700 dark:bg-gray-900/60'
                 }`}
               >
                 <label className="flex min-w-0 flex-1 items-center gap-2 cursor-pointer">
@@ -119,7 +120,7 @@ export function EnvasesPresetsSection({
                     disabled={disabled || habilitando || yaExiste}
                     checked={!yaExiste && Boolean(seleccionados[preset.id])}
                     onChange={(e) => toggleSeleccion(preset.id, e.target.checked)}
-                    className="h-4 w-4 shrink-0 accent-indigo-600"
+                    className="h-4 w-4 shrink-0 accent-slate-600"
                   />
                   <span className="truncate font-semibold text-gray-900 dark:text-gray-100" title={preset.nombre}>
                     {preset.nombre}
@@ -139,12 +140,12 @@ export function EnvasesPresetsSection({
                       onChange={(e) =>
                         setPrecios((prev) => ({ ...prev, [preset.id]: e.target.value }))
                       }
-                      className="h-8 w-24 rounded-md border border-gray-300 bg-white px-2 text-right text-xs font-bold tabular-nums text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 disabled:opacity-60"
+                      className="adaptive-keep-padding h-7 w-22 rounded-md border border-stone-300 bg-white px-2 text-right text-xs font-bold tabular-nums text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 disabled:opacity-60"
                     />
                   </label>
 
                   {yaExiste ? (
-                    <span className="inline-flex h-8 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    <span className="inline-flex h-7 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
                       Ya habilitado
                     </span>
                   ) : (
@@ -155,7 +156,7 @@ export function EnvasesPresetsSection({
                       aria-label={`Habilitar ${preset.nombre}`}
                       disabled={disabled || habilitando || !valido}
                       onClick={() => void habilitarUno(preset)}
-                      className="h-8 px-2.5 text-xs"
+                      className="h-7 px-2.5 py-0 text-xs"
                     >
                       Habilitar
                     </Button>

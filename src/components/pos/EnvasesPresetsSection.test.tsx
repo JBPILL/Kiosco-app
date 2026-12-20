@@ -175,4 +175,24 @@ describe('Envases precargados y UX compacta en EnvasesOperativosModal', () => {
     expect(await screen.findByText('No hay tipos de envase configurados.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Habilitar envases en Tipos y precios' })).toBeNull()
   })
+
+  it('Depósito de envases muestra mini KPIs, pill Inactivo y delta de conteo en vivo', async () => {
+    mocks.cargar.mockResolvedValue([
+      { id: 't1', nombre: 'Coca-Cola Retornable 2L', precio: 2000, activo: true, stockVacios: 10, pendientes: 2 },
+      { id: 't2', nombre: 'Sifón viejo', precio: 1500, activo: false, stockVacios: 3, pendientes: 1 },
+    ])
+    render(<EnvasesOperativosModal administracion isOpen onClose={vi.fn()} />)
+
+    const inputConteo = await screen.findByLabelText('Vacíos contados')
+    expect(screen.getByText('Tipos activos')).toBeTruthy()
+    expect(screen.getByText('Vacíos en depósito')).toBeTruthy()
+    expect(screen.getByText('Inactivo')).toBeTruthy()
+    expect(screen.getByText('Sin cambios')).toBeTruthy()
+
+    fireEvent.change(inputConteo, { target: { value: '14' } })
+    expect(screen.getByText('+4')).toBeTruthy()
+
+    fireEvent.change(inputConteo, { target: { value: '7' } })
+    expect(screen.getByText('-3')).toBeTruthy()
+  })
 })
