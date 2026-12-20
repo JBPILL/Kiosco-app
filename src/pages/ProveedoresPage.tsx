@@ -1993,15 +1993,22 @@ export function ProveedoresPage() {
         isOpen={modalProveedorOpen}
         onClose={cerrarModalProveedor}
         title={proveedorEditando ? 'Editar Proveedor' : 'Registrar Nuevo Proveedor'}
-        size="lg"
+        subtitle={
+          proveedorEditando
+            ? 'Actualizá datos de contacto, días de visita y datos bancarios del distribuidor.'
+            : 'Registrá tu distribuidor o preventista para enviar pedidos por WhatsApp y llevar su cuenta corriente.'
+        }
+        size="xl"
+        adaptive
+        maxWidthRem={60}
         footer={
-          <div className="flex flex-col sm:flex-row gap-2.5 w-full">
+          <div className="flex flex-col sm:flex-row gap-2 w-full">
             <Button
               type="button"
               variant="secondary"
               disabled={guardandoProveedor}
               onClick={cerrarModalProveedor}
-              className="order-2 sm:order-1 sm:w-1/3 py-2.5 text-sm font-semibold"
+              className="order-2 sm:order-1 sm:w-1/3 py-2 text-sm font-semibold"
             >
               Cancelar
             </Button>
@@ -2010,32 +2017,20 @@ export function ProveedoresPage() {
               form="form-proveedor"
               variant="primary"
               loading={guardandoProveedor}
-              className="order-1 sm:order-2 sm:w-2/3 py-2.5 text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+              className="order-1 sm:order-2 sm:w-2/3 py-2 text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
             >
               {proveedorEditando ? 'Guardar Cambios' : 'Registrar Proveedor'}
             </Button>
           </div>
         }
       >
-        <form id="form-proveedor" onSubmit={handleGuardarProveedor} className="space-y-4">
-          {/* Banner de Ayuda Rápida / Guía */}
-          <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/40 border-2 border-indigo-200 dark:border-indigo-800 rounded-xl flex items-center gap-3 text-xs text-indigo-950 dark:text-indigo-200">
-            <span className="font-bold uppercase text-[10px] tracking-wider px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900 border border-indigo-300 dark:border-indigo-700 shrink-0">
-              Guía
-            </span>
-            <p className="leading-relaxed font-medium">
-              {proveedorEditando
-                ? 'Actualizá los datos de contacto, días de visita o datos bancarios del distribuidor.'
-                : 'Registrá a tu distribuidor o preventista con su teléfono y días de visita para enviar pedidos por WhatsApp y gestionar sus cuentas corrientes.'}
-            </p>
-          </div>
-
+        <form id="form-proveedor" onSubmit={handleGuardarProveedor} className="grid grid-cols-1 md:grid-cols-2 adaptive-modal-grid items-start">
           {/* Bloque 1: Datos de la Empresa y Contacto */}
-          <div className="space-y-3 bg-gray-50/60 dark:bg-gray-800/40 p-4 rounded-xl border-2 border-gray-200 dark:border-gray-700">
+          <div className="adaptive-modal-card adaptive-modal-stack bg-gray-50/60 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700 min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               1. Datos de la Empresa y Contacto
             </p>
-            <div className="space-y-3">
+            <div className="adaptive-modal-stack">
               <div>
                 <Input
                   label="Nombre de la empresa o proveedor *"
@@ -2045,7 +2040,7 @@ export function ProveedoresPage() {
                   required
                   autoFocus
                 />
-                <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 block">
+                <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
                   Nombre comercial con el que identificás a la distribuidora o mayorista.
                 </span>
               </div>
@@ -2057,12 +2052,12 @@ export function ProveedoresPage() {
                   value={formContacto}
                   onChange={(e) => setFormContacto(e.target.value)}
                 />
-                <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 block">
+                <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
                   Nombre del vendedor o chofer que toma los pedidos en tu negocio.
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <Input
                     label="Teléfono / WhatsApp"
@@ -2070,8 +2065,8 @@ export function ProveedoresPage() {
                     value={formTelefono}
                     onChange={(e) => setFormTelefono(e.target.value)}
                   />
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 block">
-                    Permite enviar la lista de pedidos directamente por WhatsApp.
+                  <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
+                    Para enviar pedidos por WhatsApp.
                   </span>
                 </div>
                 <div>
@@ -2094,8 +2089,8 @@ export function ProveedoresPage() {
                       </span>
                     )
                   ) : (
-                    <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 block">
-                      Clave fiscal para conciliación de comprobantes y facturas.
+                    <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
+                      Clave fiscal para conciliación.
                     </span>
                   )}
                 </div>
@@ -2104,12 +2099,12 @@ export function ProveedoresPage() {
           </div>
 
           {/* Bloque 2: Operatoria Comercial y Pagos */}
-          <div className="space-y-3 bg-gray-50/60 dark:bg-gray-800/40 p-4 rounded-xl border-2 border-gray-200 dark:border-gray-700">
+          <div className="adaptive-modal-card adaptive-modal-stack bg-gray-50/60 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700 min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               2. Operatoria Comercial y Pagos
             </p>
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="adaptive-modal-stack">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <Input
                     label="Días de visita habituales"
@@ -2117,8 +2112,8 @@ export function ProveedoresPage() {
                     value={formDiasVisita}
                     onChange={(e) => setFormDiasVisita(e.target.value)}
                   />
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 block">
-                    Te recordará cuándo preparar el pedido de reposición.
+                  <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
+                    Recordatorio para pedidos de reposición.
                   </span>
                 </div>
                 <div>
@@ -2129,8 +2124,8 @@ export function ProveedoresPage() {
                     value={formEmail}
                     onChange={(e) => setFormEmail(e.target.value)}
                   />
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 block">
-                    Para recibir listas de precios y facturas digitales.
+                  <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
+                    Listas de precios y facturas digitales.
                   </span>
                 </div>
               </div>
@@ -2142,8 +2137,8 @@ export function ProveedoresPage() {
                   value={formCbuAlias}
                   onChange={(e) => setFormCbuAlias(e.target.value)}
                 />
-                <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 block">
-                  Copiá y pegá su alias rápidamente al momento de abonar facturas pendientes.
+                <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
+                  Copiá y pegá su alias al abonar facturas pendientes.
                 </span>
               </div>
 
@@ -2157,8 +2152,8 @@ export function ProveedoresPage() {
                   value={formSaldoInicial}
                   onChange={(e) => setFormSaldoInicial(e.target.value)}
                 />
-                <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 block">
-                  Si ya mantenés una deuda previa con este proveedor, indicala acá. Si empezás de cero, dejá 0.
+                <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
+                  Si mantenés deuda previa, indicala acá; si empezás de cero, dejá 0.
                 </span>
               </div>
             </div>

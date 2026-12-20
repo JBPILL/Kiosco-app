@@ -1114,566 +1114,585 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
         if (!procesando) onClose()
       }}
       title="Cobrar"
-      size="md"
+      subtitle="Seleccioná el medio de pago, verificá el vuelto y confirmá el cobro."
+      size="xl"
+      adaptive
+      maxWidthRem={58}
       footer={
         <Button
-          size="lg"
+          size="md"
           fullWidth
           variant="success"
           onClick={confirmarVenta}
           disabled={!cobroGuardado && (!puedeConfirmar || politicaNoDisponible || faltaCheckoutSeguro || (requierePinSupervisor && esperaPin > 0))}
           loading={procesando}
+          className="py-2.5 text-sm sm:text-base font-bold"
         >
           {cobroGuardado ? 'Recuperar cobro guardado' : emitirFiscal ? 'Confirmar y Facturar ARCA' : 'Confirmar y Cobrar'}
         </Button>
       }
     >
-      <div className="space-y-3">
+      <div className="adaptive-modal-stack">
         {faltaCheckoutSeguro && <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-300">Este descuento necesita autorización. Habilitá el cobro transaccional en el despliegue para continuar.</p>}
         {requierePinSupervisor && esperaPin > 0 && <p role="status" className="text-xs font-semibold text-amber-600 dark:text-amber-300">Podés reintentar el PIN en {esperaPin} s</p>}
         {politicaNoDisponible && <div className="flex items-center justify-between gap-2 text-xs text-amber-600 dark:text-amber-300"><span role="status">{politicaSupervisor.error ? 'No se pudo verificar el umbral de descuento' : 'Verificando descuento…'}</span><RefreshButton label="Reintentar política de descuento" refreshing={politicaSupervisor.cargando} onClick={politicaSupervisor.reintentar} /></div>}
-        {requierePinSupervisor && <label className="block text-xs font-semibold dark:text-gray-200">PIN del supervisor (descuento mayor al {umbralSupervisor}%)<input aria-label="PIN del supervisor" type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={pinSupervisor} disabled={procesando} onChange={event => setPinSupervisor(event.target.value)} className="mt-1.5 w-full rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-gray-900/50 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30" /></label>}
-        {cobroGuardado && <p role="status" className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3 text-sm text-amber-800 dark:text-amber-300">Este ticket ya tiene un cobro guardado. Se recuperarán los importes, medios de pago y cliente originales. Los cambios en este formulario no los reemplazan. No vuelvas a cobrar; la factura se emite desde Tickets Emitidos después de confirmar.</p>}
-        {/* Total y Desglose */}
-        <div className="py-2 px-3 bg-indigo-50/80 dark:bg-indigo-900/30 rounded-xl space-y-0.5 border border-indigo-200 dark:border-indigo-800/60">
-          {tieneAjuste && (
-            <div className="flex justify-between items-center px-2 text-xs text-gray-600 dark:text-gray-300 pb-1 border-b border-indigo-100 dark:border-indigo-800/40">
-              <span>Subtotal: {formatPrecio(subtotal)}</span>
-              <span className={tipoAjuste.startsWith('DESCUENTO') ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-blue-600 dark:text-blue-400 font-semibold'}>
-                {descripcionAjuste()} ({tipoAjuste.startsWith('DESCUENTO') ? '-' : '+'}{formatPrecio(Math.abs(ajuste))})
-              </span>
+        {requierePinSupervisor && <label className="block text-xs font-semibold dark:text-gray-200">PIN del supervisor (descuento mayor al {umbralSupervisor}%)<input aria-label="PIN del supervisor" type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={pinSupervisor} disabled={procesando} onChange={event => setPinSupervisor(event.target.value)} className="mt-1 w-full rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-gray-900/50 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30" /></label>}
+        {cobroGuardado && <p role="status" className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-2.5 text-xs sm:text-sm text-amber-800 dark:text-amber-300">Este ticket ya tiene un cobro guardado. Se recuperarán los importes, medios de pago y cliente originales. Los cambios en este formulario no los reemplazan. No vuelvas a cobrar; la factura se emite desde Tickets Emitidos después de confirmar.</p>}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 adaptive-modal-grid items-start">
+          {/* Columna izquierda: Total, Modalidad, Medios de pago y Comprobante */}
+          <div className="adaptive-modal-stack min-w-0">
+            {/* Total y Desglose */}
+            <div className="adaptive-modal-card bg-indigo-50/80 dark:bg-indigo-900/30 rounded-xl space-y-0.5 border border-indigo-200 dark:border-indigo-800/60">
+              {tieneAjuste && (
+                <div className="flex justify-between items-center gap-2 text-xs text-gray-600 dark:text-gray-300 pb-1 border-b border-indigo-100 dark:border-indigo-800/40">
+                  <span>Subtotal: {formatPrecio(subtotal)}</span>
+                  <span className={tipoAjuste.startsWith('DESCUENTO') ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-blue-600 dark:text-blue-400 font-semibold'}>
+                    {descripcionAjuste()} ({tipoAjuste.startsWith('DESCUENTO') ? '-' : '+'}{formatPrecio(Math.abs(ajuste))})
+                  </span>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-2 pt-0.5">
+                <p className="text-[11px] uppercase tracking-wider text-indigo-700 dark:text-indigo-300 font-bold">Total a cobrar</p>
+                <p className="text-2xl font-black text-indigo-950 dark:text-white tracking-tight tabular-nums">{formatPrecio(total)}</p>
+              </div>
             </div>
-          )}
-          <div className="text-center pt-0.5">
-            <p className="text-[11px] uppercase tracking-wider text-indigo-700 dark:text-indigo-300 font-bold">Total a cobrar</p>
-            <p className="text-2xl sm:text-3xl font-black text-indigo-950 dark:text-white tracking-tight tabular-nums">{formatPrecio(total)}</p>
-          </div>
-        </div>
 
-        {/* Selector Modalidad: Pago Simple vs Pago Mixto */}
-        <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl gap-1 border border-gray-200 dark:border-gray-700">
-          <button
-            type="button"
-            onClick={() => setEsPagoMixto(false)}
-            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              !esPagoMixto
-                ? 'bg-white dark:bg-gray-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-            }`}
-          >
-            Un solo medio
-          </button>
-          <button
-            type="button"
-            onClick={activarPagoMixto}
-            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              esPagoMixto
-                ? 'bg-white dark:bg-gray-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-            }`}
-          >
-            Dividir pago (dos medios)
-          </button>
-        </div>
-
-        {/* Medio de pago - Pago Simple */}
-        {!esPagoMixto && (
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">Medio de pago</label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {MEDIOS_PAGO.map((mp) => (
-                <button
-                  key={mp.valor}
-                  type="button"
-                  onClick={() => setMedioPago(mp.valor)}
-                  className={`flex items-center justify-center p-2.5 rounded-xl border-2 text-xs sm:text-sm font-semibold min-h-[42px] active:scale-95 transition-all cursor-pointer ${
-                    mp.valor === 'CUENTA_CORRIENTE' ? 'col-span-2 sm:col-span-1' : ''
-                  } ${
-                    medioPago === mp.valor
-                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 shadow-xs'
-                      : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-400 hover:border-gray-400 dark:hover:border-gray-600'
-                  }`}
-                >
-                  {mp.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Desglose de Líneas - Pago Mixto */}
-        {esPagoMixto && (
-          <div className="space-y-3 p-3 bg-gray-50/80 dark:bg-gray-800/60 rounded-xl border border-gray-300 dark:border-gray-700">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                Líneas de Pago ({pagosMixtos.length}/4)
-              </span>
-              <span
-                className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                  saldoRestanteMixto === 0
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : saldoRestanteMixto > 0
-                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                    : 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
+            {/* Selector Modalidad: Pago Simple vs Pago Mixto */}
+            <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl gap-1 border border-gray-200 dark:border-gray-700">
+              <button
+                type="button"
+                onClick={() => setEsPagoMixto(false)}
+                className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  !esPagoMixto
+                    ? 'bg-white dark:bg-gray-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
                 }`}
               >
-                {saldoRestanteMixto === 0
-                  ? 'Total cubierto'
-                  : saldoRestanteMixto > 0
-                  ? `Faltan ${formatPrecio(saldoRestanteMixto)}`
-                  : `Excede por ${formatPrecio(Math.abs(saldoRestanteMixto))}`}
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              {pagosMixtos.map((linea) => (
-                <div
-                  key={linea.id}
-                  className="flex items-center gap-2 p-2 bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-700 shadow-xs"
-                >
-                  <select
-                    value={linea.medio_pago}
-                    onChange={(e) => actualizarLineaPagoMixto(linea.id, 'medio_pago', e.target.value as MedioPago)}
-                    className="w-1/2 px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-xs font-medium text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-indigo-500"
-                  >
-                    {MEDIOS_PAGO.map((mp) => (
-                      <option key={mp.valor} value={mp.valor}>
-                        {mp.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <div className="relative flex-1">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-bold">$</span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={linea.monto || ''}
-                      onChange={(e) => {
-                        const val = e.target.value.replace(/[^0-9]/g, '')
-                        actualizarLineaPagoMixto(linea.id, 'monto', val)
-                      }}
-                      placeholder="0"
-                      className="w-full pl-6 pr-2 py-1.5 text-xs font-bold text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-1 focus:ring-indigo-500 text-right"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => llenarSaldoRestanteEnLinea(linea.id)}
-                    title="Asignar el saldo restante a esta línea"
-                    className="px-2 py-1.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 rounded-lg whitespace-nowrap cursor-pointer"
-                  >
-                    Resto
-                  </button>
-
-                  {pagosMixtos.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => eliminarLineaPagoMixto(linea.id)}
-                      className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg cursor-pointer transition-colors"
-                      title="Quitar línea"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {pagosMixtos.length < 4 && (
+                Un solo medio
+              </button>
               <button
                 type="button"
-                onClick={agregarLineaPagoMixto}
-                className="w-full py-1.5 border border-dashed border-gray-300 dark:border-gray-600 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                onClick={activarPagoMixto}
+                className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  esPagoMixto
+                    ? 'bg-white dark:bg-gray-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                }`}
               >
-                + Agregar otro medio de pago
+                Dividir pago (dos medios)
               </button>
-            )}
-          </div>
-        )}
-
-        {/* Panel de Cliente para Fiar / Cuenta Corriente */}
-        {((!esPagoMixto && medioPago === 'CUENTA_CORRIENTE') || tieneCuentaCorrienteEnMixto) && (
-          <div className="space-y-3 p-3.5 bg-gray-50/80 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-xl">
-            <div className="flex justify-between items-center">
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                Seleccionar Cliente para fiar / imputar deuda *
-              </label>
             </div>
 
-            {!clienteSeleccionado && (
-              <input
-                type="text"
-                placeholder="Buscar cliente por nombre o DNI..."
-                value={busquedaCliente}
-                onChange={(e) => setBusquedaCliente(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400"
-              />
+            {/* Medio de pago - Pago Simple */}
+            {!esPagoMixto && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Medio de pago</label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {MEDIOS_PAGO.map((mp) => (
+                    <button
+                      key={mp.valor}
+                      type="button"
+                      onClick={() => setMedioPago(mp.valor)}
+                      className={`flex items-center justify-center px-2 py-2 rounded-xl border-2 text-xs font-semibold min-h-[38px] active:scale-95 transition-all cursor-pointer ${
+                        mp.valor === 'CUENTA_CORRIENTE' ? 'col-span-2 sm:col-span-1' : ''
+                      } ${
+                        medioPago === mp.valor
+                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 shadow-xs'
+                          : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-400 hover:border-gray-400 dark:hover:border-gray-600'
+                      }`}
+                    >
+                      {mp.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
 
-            {!clienteSeleccionado && (
-              <>
-                {clientesFiltrados.length === 0 ? (
-                  <div className="text-center py-4 text-xs text-gray-400 dark:text-gray-500">
-                    {clientes.length === 0
-                      ? 'Aún no hay clientes registrados. Podés dar de alta clientes en la sección Clientes.'
-                      : 'No se encontraron clientes coincidentes con la búsqueda.'}
-                  </div>
-                ) : (
-                  <div className="max-h-40 overflow-y-auto space-y-1.5 pr-0.5">
-                    {clientesFiltrados.map((cli) => {
-                      const isSelected = cli.id === clienteSeleccionadoId
-                      return (
-                        <button
-                          key={cli.id}
-                          type="button"
-                          onClick={() => {
-                            setClienteSeleccionadoId(cli.id)
-                          }}
-                          className={`w-full text-left p-2.5 rounded-lg border text-xs transition-all flex items-center justify-between cursor-pointer ${
-                            isSelected
-                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200 font-semibold shadow-xs'
-                              : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
-                          }`}
-                        >
-                          <div>
-                            <p className="font-semibold text-gray-900 dark:text-gray-100">{cli.nombre}</p>
-                            {cli.dni_cuit && <p className="text-[10px] text-gray-400">DNI/CUIT: {cli.dni_cuit}</p>}
-                          </div>
-                          <div className="text-right flex-shrink-0 ml-2">
-                            <p
-                              className={`font-bold ${
-                                cli.saldo_deudor > 0
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-emerald-600 dark:text-emerald-400'
-                              }`}
-                            >
-                              Debe: {formatPrecio(cli.saldo_deudor)}
-                            </p>
-                            {cli.limite_credito > 0 ? (
-                              <p className="text-[10px] text-gray-400">Límite: {formatPrecio(cli.limite_credito)}</p>
-                            ) : (
-                              <p className="text-[10px] text-gray-400">Sin límite</p>
-                            )}
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-
-            {clienteSeleccionado && (
-              <div className="pt-2 border-t border-gray-300 dark:border-gray-700 text-xs space-y-2">
+            {/* Desglose de Líneas - Pago Mixto */}
+            {esPagoMixto && (
+              <div className="adaptive-modal-card adaptive-modal-stack bg-gray-50/80 dark:bg-gray-800/60 rounded-xl border border-gray-300 dark:border-gray-700">
                 <div className="flex justify-between items-center">
-                  <div>
-                    <span className="text-gray-500 dark:text-gray-400">Cliente: </span>
-                    <span className="font-bold text-gray-900 dark:text-gray-100">{clienteSeleccionado.nombre}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setClienteSeleccionadoId('')
-                    }}
-                    className="text-[11px] text-red-500 hover:underline cursor-pointer"
+                  <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                    Líneas de Pago ({pagosMixtos.length}/4)
+                  </span>
+                  <span
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                      saldoRestanteMixto === 0
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        : saldoRestanteMixto > 0
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                        : 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
+                    }`}
                   >
-                    Cambiar
-                  </button>
+                    {saldoRestanteMixto === 0
+                      ? 'Total cubierto'
+                      : saldoRestanteMixto > 0
+                      ? `Faltan ${formatPrecio(saldoRestanteMixto)}`
+                      : `Excede por ${formatPrecio(Math.abs(saldoRestanteMixto))}`}
+                  </span>
                 </div>
 
-                {((!esPagoMixto && medioPago === 'CUENTA_CORRIENTE') || tieneCuentaCorrienteEnMixto) && (
-                  <div className="pt-1 space-y-1">
-                    <div className="flex justify-between">
-                      <span className="text-gray-500 dark:text-gray-400">Saldo deudor actual:</span>
-                      <span className="font-medium text-gray-800 dark:text-gray-200">
-                        {formatPrecio(clienteSeleccionado.saldo_deudor)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500 dark:text-gray-400">Nuevo saldo estimado:</span>
-                      <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                        {formatPrecio(
-                          (clienteSeleccionado.saldo_deudor || 0) +
-                            (esPagoMixto
-                              ? pagosMixtos.filter((p) => p.medio_pago === 'CUENTA_CORRIENTE').reduce((acc, p) => acc + p.monto, 0)
-                              : total)
-                        )}
-                      </span>
-                    </div>
-                    {(clienteSeleccionado.limite_credito || 0) > 0 &&
-                      (clienteSeleccionado.saldo_deudor || 0) +
-                        (esPagoMixto
-                          ? pagosMixtos.filter((p) => p.medio_pago === 'CUENTA_CORRIENTE').reduce((acc, p) => acc + p.monto, 0)
-                          : total) >
-                        clienteSeleccionado.limite_credito && (
-                        <div className="p-2 rounded bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300 font-medium">
-                          Atención: El nuevo saldo superará el límite de crédito ({formatPrecio(clienteSeleccionado.limite_credito)}).
-                        </div>
+                <div className="space-y-1.5">
+                  {pagosMixtos.map((linea) => (
+                    <div
+                      key={linea.id}
+                      className="flex items-center gap-1.5 p-1.5 bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-700 shadow-xs"
+                    >
+                      <select
+                        value={linea.medio_pago}
+                        onChange={(e) => actualizarLineaPagoMixto(linea.id, 'medio_pago', e.target.value as MedioPago)}
+                        className="w-1/2 px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-xs font-medium text-gray-900 dark:text-gray-100 focus:ring-1 focus:ring-indigo-500"
+                      >
+                        {MEDIOS_PAGO.map((mp) => (
+                          <option key={mp.valor} value={mp.valor}>
+                            {mp.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <div className="relative flex-1">
+                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-bold">$</span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={linea.monto || ''}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/[^0-9]/g, '')
+                            actualizarLineaPagoMixto(linea.id, 'monto', val)
+                          }}
+                          placeholder="0"
+                          className="w-full pl-5 pr-2 py-1 text-xs font-bold text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-1 focus:ring-indigo-500 text-right tabular-nums"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => llenarSaldoRestanteEnLinea(linea.id)}
+                        title="Asignar el saldo restante a esta línea"
+                        className="px-2 py-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 rounded-lg whitespace-nowrap cursor-pointer"
+                      >
+                        Resto
+                      </button>
+
+                      {pagosMixtos.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => eliminarLineaPagoMixto(linea.id)}
+                          className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg cursor-pointer transition-colors"
+                          title="Quitar línea"
+                        >
+                          ✕
+                        </button>
                       )}
-                  </div>
+                    </div>
+                  ))}
+                </div>
+
+                {pagosMixtos.length < 4 && (
+                  <button
+                    type="button"
+                    onClick={agregarLineaPagoMixto}
+                    className="w-full py-1.5 border border-dashed border-gray-300 dark:border-gray-600 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer"
+                  >
+                    + Agregar otro medio de pago
+                  </button>
                 )}
               </div>
             )}
-          </div>
-        )}
 
-        {/* Efectivo: calculadora de vuelto (Solo en Pago Simple con Efectivo) */}
-        {!esPagoMixto && medioPago === 'EFECTIVO' && (
-          <div className="space-y-3">
-            <Input
-              label="¿Con cuánto paga el cliente?"
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={pagaCon}
-              onChange={handlePagaConChange}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && puedeConfirmar && !procesando) {
-                  e.preventDefault()
-                  confirmarVenta()
-                }
-              }}
-              placeholder={`Monto exacto: ${formatPrecio(total)} (o ingresá billete)`}
-              autoFocus={typeof window !== 'undefined' && window.innerWidth >= 1024}
-            />
+            {/* Selector de Comprobante: Ticket Interno vs Factura ARCA */}
+            <div className="adaptive-modal-card adaptive-modal-stack rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/60">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                  Tipo de Comprobante
+                </span>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                  !afipConfig?.habilitado
+                    ? 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                }`}>
+                  {!afipConfig?.habilitado
+                    ? 'ARCA Deshabilitada'
+                    : 'ARCA Producción'}
+                </span>
+              </div>
 
-            {/* Billetes rápidos */}
-            <div className="flex flex-wrap gap-2 pt-0.5">
-              {billetesRapidos.map((billete) => (
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
-                  key={billete}
                   type="button"
-                  onClick={() => setPagaCon(billete.toString())}
-                  className={`px-3.5 py-2.5 min-h-[42px] rounded-xl border text-xs sm:text-sm font-bold active:scale-95 transition-all cursor-pointer ${
-                    pagaConNum === billete
-                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 shadow-xs ring-1 ring-indigo-500/40'
-                      : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/60'
+                  onClick={() => setEmitirFiscal(false)}
+                  className={`p-2 rounded-xl border text-xs font-bold transition-all text-left flex flex-col justify-between cursor-pointer ${
+                    !emitirFiscal
+                      ? 'border-indigo-600 bg-indigo-50/80 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 ring-1 ring-indigo-500/40 shadow-xs'
+                      : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50'
                   }`}
                 >
-                  {formatPrecio(billete)}
+                  <div className="flex items-center justify-between w-full">
+                    <span>Ticket Interno (X)</span>
+                    {!emitirFiscal && <span className="w-2 h-2 rounded-full bg-indigo-600"></span>}
+                  </div>
+                  <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400 mt-0.5">
+                    Control mostrador (sin ARCA)
+                  </span>
                 </button>
-              ))}
-              {/* Monto exacto */}
-              <button
-                type="button"
-                onClick={() => setPagaCon(Math.round(total).toString())}
-                className="px-4 py-2.5 min-h-[42px] rounded-xl border border-emerald-300 dark:border-emerald-700 text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 active:scale-95 transition-all cursor-pointer"
-              >
-                Paga justo
-              </button>
-            </div>
 
-            {/* Indicador de cobro exacto rápido */}
-            {pagaCon === '' && (
-              <div className="text-center py-2 px-3 rounded-xl border bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/60 text-xs text-blue-700 dark:text-blue-300">
-                Cobro exacto sin vuelto — Presioná <strong>Enter</strong> o <strong>Confirmar y Cobrar</strong> para registrar directamente.
-              </div>
-            )}
-
-            {/* Vuelto Gigante para personas mayores */}
-            {pagaConNum > 0 && (
-              <div className={`text-center py-2 sm:py-2.5 px-3.5 rounded-xl border ${
-                pagaConNum >= total
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
-                  : 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800'
-              }`}>
-                {pagaConNum >= total ? (
-                  <>
-                    <p className="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-300 font-bold">
-                      Su Vuelto a Entregar:
-                    </p>
-                    <p className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
-                      {formatPrecio(vuelto)}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-[11px] uppercase tracking-wider text-red-700 dark:text-red-300 font-bold">
-                      Falta dinero para cubrir el total:
-                    </p>
-                    <p className="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-400 tabular-nums mt-0.5">
-                      Faltan {formatPrecio(total - pagaConNum)}
-                    </p>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Otros medios o Pago Mixto: referencia opcional */}
-        {((!esPagoMixto && medioPago !== 'EFECTIVO') || esPagoMixto) && (
-          <Input
-            label="Referencia (opcional)"
-            placeholder={!esPagoMixto && medioPago === 'TARJETA' ? 'Últimos 4 dígitos' : 'Nro de operación o notas'}
-            value={referencia}
-            onChange={(e) => setReferencia(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && puedeConfirmar && !procesando) {
-                e.preventDefault()
-                confirmarVenta()
-              }
-            }}
-          />
-        )}
-
-        {/* Selector de Comprobante: Ticket Interno vs Factura ARCA */}
-        <div className="p-3.5 rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/60 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
-              Tipo de Comprobante
-            </span>
-            <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-              !afipConfig?.habilitado
-                ? 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-400'
-                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-            }`}>
-              {!afipConfig?.habilitado
-                ? 'ARCA Deshabilitada'
-                : 'ARCA Producción'}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setEmitirFiscal(false)}
-              className={`p-2.5 rounded-xl border text-xs font-bold transition-all text-left flex flex-col justify-between cursor-pointer ${
-                !emitirFiscal
-                  ? 'border-indigo-600 bg-indigo-50/80 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 ring-1 ring-indigo-500/40 shadow-xs'
-                  : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50'
-              }`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <span>Ticket Interno (X)</span>
-                {!emitirFiscal && <span className="w-2 h-2 rounded-full bg-indigo-600"></span>}
-              </div>
-              <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400 mt-1">
-                Control mostrador (sin ARCA)
-              </span>
-            </button>
-
-            <button
-              type="button"
-              disabled={!afipConfig?.habilitado}
-              onClick={() => {
-                if (!afipConfig?.habilitado) {
-                  toast.error('La facturación electrónica ARCA no está habilitada en Configuración')
-                  return
-                }
-                setEmitirFiscal(true)
-              }}
-              title={
-                !afipConfig?.habilitado
-                  ? 'La facturación fiscal no está habilitada. Podés activarla en Configuración > Facturación ARCA'
-                  : undefined
-              }
-              className={`p-2.5 rounded-xl border text-xs font-bold transition-all text-left flex flex-col justify-between ${
-                !afipConfig?.habilitado
-                  ? 'border-gray-200 dark:border-gray-700/60 bg-gray-100/70 dark:bg-gray-800/30 text-gray-400 dark:text-gray-500 opacity-60 cursor-not-allowed'
-                  : emitirFiscal
-                  ? 'border-blue-600 bg-blue-50/80 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/40 shadow-xs cursor-pointer'
-                  : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 cursor-pointer'
-              }`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <span>Factura ARCA</span>
-                {emitirFiscal && afipConfig?.habilitado && <span className="w-2 h-2 rounded-full bg-blue-600"></span>}
-              </div>
-              <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400 mt-1">
-                {!afipConfig?.habilitado
-                  ? 'Deshabilitada en Configuración'
-                  : afipConfig?.condicion_iva === 'RESPONSABLE_INSCRIPTO'
-                  ? 'Factura B con CAE'
-                  : 'Factura C con CAE'}
-              </span>
-            </button>
-          </div>
-
-          {emitirFiscal && afipConfig?.habilitado && (
-            <div className="pt-2.5 border-t border-blue-200/60 dark:border-blue-800/40 space-y-2.5 text-xs">
-              <div>
-                <label className="block text-[11px] font-medium text-blue-900 dark:text-blue-300 mb-1.5">
-                  Identificación del Receptor
-                </label>
-                <div className="grid grid-cols-3 gap-1.5 p-1 bg-gray-100 dark:bg-gray-900/70 rounded-lg border border-blue-200/70 dark:border-blue-800/50">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTipoDocReceptor(99)
-                      setNroDocReceptor('')
-                    }}
-                    className={`py-1.5 px-2 rounded-md font-medium text-xs transition-all text-center cursor-pointer ${
-                      tipoDocReceptor === 99
-                        ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-white dark:hover:bg-gray-800'
-                    }`}
-                  >
-                    Consumidor Final
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTipoDocReceptor(96)}
-                    className={`py-1.5 px-2 rounded-md font-medium text-xs transition-all text-center cursor-pointer ${
-                      tipoDocReceptor === 96
-                        ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-white dark:hover:bg-gray-800'
-                    }`}
-                  >
-                    DNI
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTipoDocReceptor(80)}
-                    className={`py-1.5 px-2 rounded-md font-medium text-xs transition-all text-center cursor-pointer ${
-                      tipoDocReceptor === 80
-                        ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-white dark:hover:bg-gray-800'
-                    }`}
-                  >
-                    CUIT
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={!afipConfig?.habilitado}
+                  onClick={() => {
+                    if (!afipConfig?.habilitado) {
+                      toast.error('La facturación electrónica ARCA no está habilitada en Configuración')
+                      return
+                    }
+                    setEmitirFiscal(true)
+                  }}
+                  title={
+                    !afipConfig?.habilitado
+                      ? 'La facturación fiscal no está habilitada. Podés activarla en Configuración > Facturación ARCA'
+                      : undefined
+                  }
+                  className={`p-2 rounded-xl border text-xs font-bold transition-all text-left flex flex-col justify-between ${
+                    !afipConfig?.habilitado
+                      ? 'border-gray-200 dark:border-gray-700/60 bg-gray-100/70 dark:bg-gray-800/30 text-gray-400 dark:text-gray-500 opacity-60 cursor-not-allowed'
+                      : emitirFiscal
+                      ? 'border-blue-600 bg-blue-50/80 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/40 shadow-xs cursor-pointer'
+                      : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span>Factura ARCA</span>
+                    {emitirFiscal && afipConfig?.habilitado && <span className="w-2 h-2 rounded-full bg-blue-600"></span>}
+                  </div>
+                  <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400 mt-0.5">
+                    {!afipConfig?.habilitado
+                      ? 'Deshabilitada en Configuración'
+                      : afipConfig?.condicion_iva === 'RESPONSABLE_INSCRIPTO'
+                      ? 'Factura B con CAE'
+                      : 'Factura C con CAE'}
+                  </span>
+                </button>
               </div>
 
-              {tipoDocReceptor !== 99 && (
-                <div>
-                  <label className="block text-[11px] font-medium text-blue-900 dark:text-blue-300 mb-1">
-                    Número de {tipoDocReceptor === 96 ? 'DNI (7 u 8 dígitos)' : 'CUIT (11 dígitos)'}
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoFocus
-                    value={nroDocReceptor}
-                    onChange={(e) => setNroDocReceptor(e.target.value.replace(/[^\d-]/g, ''))}
-                    placeholder={tipoDocReceptor === 96 ? 'Ej: 35123456' : 'Ej: 20-35123456-8'}
-                    className="w-full px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-xs focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                  />
-                  {nroDocReceptor.trim().length > 0 && (() => {
-                    const val = validarDocumentoArgentino(nroDocReceptor, tipoDocReceptor)
-                    return (
-                      <div className="mt-1 flex items-center gap-1.5">
-                        {val.valido ? (
-                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            {tipoDocReceptor === 80 ? 'CUIT Válido (Módulo 11 OK)' : 'DNI Válido'}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-red-600 dark:text-red-400 font-medium flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                            {val.mensaje}
-                          </span>
-                        )}
-                      </div>
-                    )
-                  })()}
+              {emitirFiscal && afipConfig?.habilitado && (
+                <div className="pt-2 border-t border-blue-200/60 dark:border-blue-800/40 space-y-2 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-medium text-blue-900 dark:text-blue-300 mb-1">
+                      Identificación del Receptor
+                    </label>
+                    <div className="grid grid-cols-3 gap-1 p-1 bg-gray-100 dark:bg-gray-900/70 rounded-lg border border-blue-200/70 dark:border-blue-800/50">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTipoDocReceptor(99)
+                          setNroDocReceptor('')
+                        }}
+                        className={`py-1 px-2 rounded-md font-medium text-xs transition-all text-center cursor-pointer ${
+                          tipoDocReceptor === 99
+                            ? 'bg-blue-600 text-white shadow-xs font-semibold'
+                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-white dark:hover:bg-gray-800'
+                        }`}
+                      >
+                        Consumidor Final
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTipoDocReceptor(96)}
+                        className={`py-1 px-2 rounded-md font-medium text-xs transition-all text-center cursor-pointer ${
+                          tipoDocReceptor === 96
+                            ? 'bg-blue-600 text-white shadow-xs font-semibold'
+                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-white dark:hover:bg-gray-800'
+                        }`}
+                      >
+                        DNI
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTipoDocReceptor(80)}
+                        className={`py-1 px-2 rounded-md font-medium text-xs transition-all text-center cursor-pointer ${
+                          tipoDocReceptor === 80
+                            ? 'bg-blue-600 text-white shadow-xs font-semibold'
+                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-white dark:hover:bg-gray-800'
+                        }`}
+                      >
+                        CUIT
+                      </button>
+                    </div>
+                  </div>
+
+                  {tipoDocReceptor !== 99 && (
+                    <div>
+                      <label className="block text-[11px] font-medium text-blue-900 dark:text-blue-300 mb-1">
+                        Número de {tipoDocReceptor === 96 ? 'DNI (7 u 8 dígitos)' : 'CUIT (11 dígitos)'}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoFocus
+                        value={nroDocReceptor}
+                        onChange={(e) => setNroDocReceptor(e.target.value.replace(/[^\d-]/g, ''))}
+                        placeholder={tipoDocReceptor === 96 ? 'Ej: 35123456' : 'Ej: 20-35123456-8'}
+                        className="w-full px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-xs focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                      />
+                      {nroDocReceptor.trim().length > 0 && (() => {
+                        const val = validarDocumentoArgentino(nroDocReceptor, tipoDocReceptor)
+                        return (
+                          <div className="mt-1 flex items-center gap-1.5">
+                            {val.valido ? (
+                              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                {tipoDocReceptor === 80 ? 'CUIT Válido (Módulo 11 OK)' : 'DNI Válido'}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-red-600 dark:text-red-400 font-medium flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                {val.mensaje}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })()}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
+          </div>
+
+          {/* Columna derecha: Calculadora de vuelto, Cliente para fiado o Referencia */}
+          <div className="adaptive-modal-stack min-w-0">
+            {/* Efectivo: calculadora de vuelto (Solo en Pago Simple con Efectivo) */}
+            {!esPagoMixto && medioPago === 'EFECTIVO' && (
+              <div className="adaptive-modal-card adaptive-modal-stack rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/50">
+                <Input
+                  label="¿Con cuánto paga el cliente?"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={pagaCon}
+                  onChange={handlePagaConChange}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && puedeConfirmar && !procesando) {
+                      e.preventDefault()
+                      confirmarVenta()
+                    }
+                  }}
+                  placeholder={`Monto exacto: ${formatPrecio(total)} (o ingresá billete)`}
+                  autoFocus={typeof window !== 'undefined' && window.innerWidth >= 1024}
+                />
+
+                {/* Billetes rápidos */}
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                  {billetesRapidos.map((billete) => (
+                    <button
+                      key={billete}
+                      type="button"
+                      onClick={() => setPagaCon(billete.toString())}
+                      className={`px-2 py-2 min-h-[36px] rounded-xl border text-xs font-bold tabular-nums active:scale-95 transition-all cursor-pointer ${
+                        pagaConNum === billete
+                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 shadow-xs ring-1 ring-indigo-500/40'
+                          : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/60'
+                      }`}
+                    >
+                      {formatPrecio(billete)}
+                    </button>
+                  ))}
+                  {/* Monto exacto */}
+                  <button
+                    type="button"
+                    onClick={() => setPagaCon(Math.round(total).toString())}
+                    className="col-span-3 sm:col-span-2 px-3 py-2 min-h-[36px] rounded-xl border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 active:scale-95 transition-all cursor-pointer"
+                  >
+                    Paga justo
+                  </button>
+                </div>
+
+                {/* Indicador de cobro exacto rápido */}
+                {pagaCon === '' && (
+                  <div className="text-center py-2 px-3 rounded-xl border bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/60 text-xs text-blue-700 dark:text-blue-300">
+                    Cobro exacto sin vuelto — Presioná <strong>Enter</strong> o <strong>Confirmar y Cobrar</strong>.
+                  </div>
+                )}
+
+                {/* Vuelto proporcionado y legible */}
+                {pagaConNum > 0 && (
+                  <div className={`text-center py-2 px-3 rounded-xl border ${
+                    pagaConNum >= total
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
+                      : 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800'
+                  }`}>
+                    {pagaConNum >= total ? (
+                      <>
+                        <p className="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-300 font-bold">
+                          Su Vuelto a Entregar:
+                        </p>
+                        <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+                          {formatPrecio(vuelto)}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-[11px] uppercase tracking-wider text-red-700 dark:text-red-300 font-bold">
+                          Falta dinero para cubrir el total:
+                        </p>
+                        <p className="text-xl font-bold text-red-600 dark:text-red-400 tabular-nums mt-0.5">
+                          Faltan {formatPrecio(total - pagaConNum)}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Panel de Cliente para Fiar / Cuenta Corriente */}
+            {((!esPagoMixto && medioPago === 'CUENTA_CORRIENTE') || tieneCuentaCorrienteEnMixto) && (
+              <div className="adaptive-modal-card adaptive-modal-stack bg-gray-50/80 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-xl">
+                <div className="flex justify-between items-center">
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                    Seleccionar Cliente para fiar / imputar deuda *
+                  </label>
+                </div>
+
+                {!clienteSeleccionado && (
+                  <input
+                    type="text"
+                    placeholder="Buscar cliente por nombre o DNI..."
+                    value={busquedaCliente}
+                    onChange={(e) => setBusquedaCliente(e.target.value)}
+                    className="w-full px-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400"
+                  />
+                )}
+
+                {!clienteSeleccionado && (
+                  <>
+                    {clientesFiltrados.length === 0 ? (
+                      <div className="text-center py-3 text-xs text-gray-400 dark:text-gray-500">
+                        {clientes.length === 0
+                          ? 'Aún no hay clientes registrados. Podés dar de alta clientes en la sección Clientes.'
+                          : 'No se encontraron clientes coincidentes con la búsqueda.'}
+                      </div>
+                    ) : (
+                      <div className="max-h-40 overflow-y-auto space-y-1.5 pr-0.5">
+                        {clientesFiltrados.map((cli) => {
+                          const isSelected = cli.id === clienteSeleccionadoId
+                          return (
+                            <button
+                              key={cli.id}
+                              type="button"
+                              onClick={() => {
+                                setClienteSeleccionadoId(cli.id)
+                              }}
+                              className={`w-full text-left p-2 rounded-lg border text-xs transition-all flex items-center justify-between cursor-pointer ${
+                                isSelected
+                                  ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/30 text-indigo-900 dark:text-indigo-200 font-semibold shadow-xs'
+                                  : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                              }`}
+                            >
+                              <div>
+                                <p className="font-semibold text-gray-900 dark:text-gray-100">{cli.nombre}</p>
+                                {cli.dni_cuit && <p className="text-[10px] text-gray-400">DNI/CUIT: {cli.dni_cuit}</p>}
+                              </div>
+                              <div className="text-right flex-shrink-0 ml-2">
+                                <p
+                                  className={`font-bold tabular-nums ${
+                                    cli.saldo_deudor > 0
+                                      ? 'text-amber-600 dark:text-amber-400'
+                                      : 'text-emerald-600 dark:text-emerald-400'
+                                  }`}
+                                >
+                                  Debe: {formatPrecio(cli.saldo_deudor)}
+                                </p>
+                                {cli.limite_credito > 0 ? (
+                                  <p className="text-[10px] text-gray-400">Límite: {formatPrecio(cli.limite_credito)}</p>
+                                ) : (
+                                  <p className="text-[10px] text-gray-400">Sin límite</p>
+                                )}
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {clienteSeleccionado && (
+                  <div className="pt-1.5 border-t border-gray-300 dark:border-gray-700 text-xs space-y-1.5">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <span className="text-gray-500 dark:text-gray-400">Cliente: </span>
+                        <span className="font-bold text-gray-900 dark:text-gray-100">{clienteSeleccionado.nombre}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClienteSeleccionadoId('')
+                        }}
+                        className="text-[11px] text-red-500 hover:underline cursor-pointer"
+                      >
+                        Cambiar
+                      </button>
+                    </div>
+
+                    <div className="pt-1 space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-gray-500 dark:text-gray-400">Saldo deudor actual:</span>
+                        <span className="font-medium text-gray-800 dark:text-gray-200 tabular-nums">
+                          {formatPrecio(clienteSeleccionado.saldo_deudor)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500 dark:text-gray-400">Nuevo saldo estimado:</span>
+                        <span className="font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                          {formatPrecio(
+                            (clienteSeleccionado.saldo_deudor || 0) +
+                              (esPagoMixto
+                                ? pagosMixtos.filter((p) => p.medio_pago === 'CUENTA_CORRIENTE').reduce((acc, p) => acc + p.monto, 0)
+                                : total)
+                          )}
+                        </span>
+                      </div>
+                      {(clienteSeleccionado.limite_credito || 0) > 0 &&
+                        (clienteSeleccionado.saldo_deudor || 0) +
+                          (esPagoMixto
+                            ? pagosMixtos.filter((p) => p.medio_pago === 'CUENTA_CORRIENTE').reduce((acc, p) => acc + p.monto, 0)
+                            : total) >
+                          clienteSeleccionado.limite_credito && (
+                          <div className="p-2 rounded bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300 font-medium">
+                            Atención: El nuevo saldo superará el límite de crédito ({formatPrecio(clienteSeleccionado.limite_credito)}).
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Otros medios o Pago Mixto: referencia opcional */}
+            {((!esPagoMixto && medioPago !== 'EFECTIVO') || esPagoMixto) && (
+              <div className="adaptive-modal-card adaptive-modal-stack rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/50">
+                <Input
+                  label="Referencia (opcional)"
+                  placeholder={!esPagoMixto && medioPago === 'TARJETA' ? 'Últimos 4 dígitos' : 'Nro de operación o notas'}
+                  value={referencia}
+                  onChange={(e) => setReferencia(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && puedeConfirmar && !procesando) {
+                      e.preventDefault()
+                      confirmarVenta()
+                    }
+                  }}
+                />
+                {!esPagoMixto && medioPago !== 'CUENTA_CORRIENTE' && (
+                  <p className="adaptive-modal-help text-xs text-gray-500 dark:text-gray-400">
+                    Cobro por <strong>{MEDIOS_PAGO.find((m) => m.valor === medioPago)?.label}</strong> por un total de{' '}
+                    <strong className="tabular-nums">{formatPrecio(total)}</strong>.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </Modal>
