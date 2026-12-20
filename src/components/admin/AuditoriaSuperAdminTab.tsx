@@ -59,6 +59,11 @@ function resumirEvento(evento: AuditoriaComercialAdmin): string {
     const hab = datos.habilitado === true ? 'Habilitado' : 'Deshabilitado'
     return `${accion} · CUIT ${cuit} · ${hab}`
   }
+  if (evento.tipo === 'ACTUALIZACION_MODULOS_PRODUCCION') {
+    const envTxt = datos.envases === true ? 'Envases: ON' : 'Envases: OFF'
+    const devTxt = datos.devoluciones_efectivo === true ? 'Devoluciones: ON' : 'Devoluciones: OFF'
+    return `${envTxt} · ${devTxt}${datos.motivo ? ` (${String(datos.motivo)})` : ''}`
+  }
   return `Operación #${evento.operacion_id.slice(0, 8)}`
 }
 

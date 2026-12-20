@@ -202,6 +202,8 @@ describe('SAAS-ENVASES-REPORTS-03: cierre en Caja, Reportes y Exportación Excel
     vi.stubEnv('VITE_KIOSKO_PILOT_STRICT_SCOPE', 'true')
     vi.stubEnv('VITE_CHECKOUT_MANUAL_TRANSACCIONAL', 'true')
     vi.stubEnv('VITE_KIOSKO_ENVASES_TRANSACCIONAL', 'true')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-20T12:00:00-03:00'))
     vi.stubEnv('VITE_KIOSKO_DEVOLUCIONES_EFECTIVO', 'true')
     localStorage.clear()
 
@@ -395,6 +397,7 @@ describe('SAAS-ENVASES-REPORTS-03: cierre en Caja, Reportes y Exportación Excel
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllEnvs()
   })
 

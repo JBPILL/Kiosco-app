@@ -84,3 +84,37 @@ export async function cargarHistorialDevolucionesTicket(kioscoId: string, ventaI
   if (!Number.isSafeInteger(centavos) || Object.values(milesimas).some(n => !Number.isSafeInteger(n))) throw new Error('Historial fuera de rango.')
   return { operaciones: filas.length, importeReintegrado: centavos / 100, cantidadesPorDetalle: Object.fromEntries(Object.entries(milesimas).map(([id, n]) => [id, n / 1000])) }
 }
+
+export interface EstadoFiscalProduccionDevolucionCheck {
+  tieneFacturaProduccion: boolean
+  detalleComprobante: string | null
+}
+
+/** Consulta si una venta tiene operación/factura fiscal en ARCA Producción para bloquear
+ * devoluciones directas en efectivo y exigir Nota de Crédito ARCA. Degrada sin error si
+ * la migración productiva no está instalada en el entorno local. */
+export async function verificarFacturaProduccionParaDevolucion(
+  ventaId: string,
+): Promise<EstadoFiscalProduccionDevolucionCheck> {
+  if (typeof supabase.rpc !== 'function' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ventaId)) {
+    return { tieneFacturaProduccion: false, detalleComprobante: null }
+  }
+  const { data, error } = await supabase.rpc('consultar_estado_fiscal_venta_produccion', {
+    p_venta_id: ventaId,
+  })
+  if (error || !data || typeof data !== 'object') {
+    return { tieneFacturaProduccion: false, detalleComprobante: null }
+  }
+  const r = data as Record<string, unknown>
+  const factura = r.factura && typeof r.factura === 'object' ? (r.factura as Record<string, unknown>) : null
+  if (!factura) {
+    return { tieneFacturaProduccion: false, detalleComprobante: null }
+  }
+  const pv = typeof factura.punto_venta === 'number' ? String(factura.punto_venta).padStart(5, '0') : null
+  const num = typeof factura.numero === 'number' ? String(factura.numero).padStart(8, '0') : null
+  const cae = typeof factura.cae === 'string' && factura.cae ? ` (CAE ${factura.cae})` : ''
+  return {
+    tieneFacturaProduccion: true,
+    detalleComprobante: pv && num ? `${pv}-${num}${cae}` : null,
+  }
+}

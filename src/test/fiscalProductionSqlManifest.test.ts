@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { verifyFiscalProductionManifest } from '../../supabase/fiscal-production/verify-manifest.mjs'
 
 describe('Paquete SQL Fiscal Productivo (supabase/fiscal-production/)', () => {
-  it('verifica el manifiesto SHA-256 de los 5 scripts aditivos (001..005) y preserva intacta la cadena de 56 scripts', () => {
+  it('verifica el manifiesto SHA-256 de los 6 scripts aditivos (001..006) y preserva intacta la cadena de 56 scripts', () => {
     const { manifest, files } = verifyFiscalProductionManifest()
     expect(manifest.environment).toBe('PRODUCCION')
     expect(manifest.projectRef).toBe('lllkjnqpltnwvxzphncr')
     expect(manifest.custodyModel).toBe('DELEGATED_SAAS_CERTIFICATE_WSFE')
-    expect(files).toHaveLength(5)
+    expect(files).toHaveLength(6)
 
     const schemaSql = files[0].sql
     for (const col of [
@@ -61,6 +61,20 @@ describe('Paquete SQL Fiscal Productivo (supabase/fiscal-production/)', () => {
       'FISCAL_PROD_REQUIERE_CONCILIACION_PREVIA',
     ]) {
       expect(emissionRpcsSql).toContain(token)
+    }
+
+    // 006: Convivencia con devoluciones (Brechas A/B/C) + capacidades piloto
+    const returnsAndCapSql = files[5].sql
+    for (const token of [
+      'FISCAL_VENTA_CON_DEVOLUCION_COMERCIAL',
+      'FISCAL_PROD_DEVOLUCION_REQUIERE_NOTA_CREDITO',
+      'aplicar_comercial_nc_produccion',
+      'leer_capacidades_piloto_dueno',
+      'listar_capacidades_piloto_admin',
+      'gestionar_capacidad_piloto_admin',
+      'app.fiscal_prod_nc_apply_authorized',
+    ]) {
+      expect(returnsAndCapSql).toContain(token)
     }
 
     // Cadena canónica comercial de 56 scripts intacta

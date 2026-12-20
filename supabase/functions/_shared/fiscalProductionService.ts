@@ -814,6 +814,9 @@ export async function prepararYEmitirFacturaProduccion(
   if (venta.incluye_recepcion_envases) {
     throw new Error('FISCAL_ENVASES_REQUIERE_CRITERIO_CONFIRMADO')
   }
+  if (venta.tiene_devolucion_comercial) {
+    throw new Error('FISCAL_VENTA_CON_DEVOLUCION_COMERCIAL')
+  }
   if (!emisor.existe || !emisor.habilitado || !emisor.credencial_id || !emisor.certificado_sha256) {
     throw new Error('FISCAL_PROD_EMISOR_NO_HABILITADO')
   }
@@ -1250,4 +1253,47 @@ export async function emitirNotaCreditoProduccion(
   }
 
   return conciliarNotaCreditoProduccion(ctx, actorAuthId, params.solicitudId, params.conciliacionId)
+}
+
+export interface ProductionApplyCreditNoteInput {
+  solicitudId: string
+  sesionCajaId?: string | null
+  reingresaStock?: boolean
+  motivo?: 'CAMBIO_PRODUCTO' | 'FALLA_ROTURA' | 'VENCIDO' | 'ERROR_COBRO' | 'OTRO'
+  notas?: string | null
+}
+
+const VALID_RETURN_MOTIVOS = new Set([
+  'CAMBIO_PRODUCTO',
+  'FALLA_ROTURA',
+  'VENCIDO',
+  'ERROR_COBRO',
+  'OTRO',
+])
+
+export async function aplicarNotaCreditoComercialProduccion(
+  ctx: ProductionServiceContext,
+  actorAuthId: string,
+  params: ProductionApplyCreditNoteInput,
+): Promise<Record<string, unknown>> {
+  const motivo = params.motivo ?? 'OTRO'
+  if (!VALID_RETURN_MOTIVOS.has(motivo)) {
+    throw new Error('FISCAL_PROD_NC_MOTIVO_DEVOLUCION_INVALIDO')
+  }
+  if (params.notas != null && (typeof params.notas !== 'string' || params.notas.length > 1000)) {
+    throw new Error('FISCAL_PROD_NC_NOTAS_INVALIDAS')
+  }
+
+  const res = await ctx.admin.rpc('aplicar_comercial_nc_produccion', {
+    p_actor_auth_id: actorAuthId,
+    p_solicitud_id: params.solicitudId,
+    p_sesion_caja_id: params.sesionCajaId ?? null,
+    p_reingresa_stock: params.reingresaStock ?? true,
+    p_motivo: motivo,
+    p_notas: params.notas ?? null,
+  })
+  if (res.error || !res.data || typeof res.data !== 'object') {
+    throw new Error(rpcErrMessage(res.error, 'FISCAL_PROD_NC_APLICACION_ERROR'))
+  }
+  return res.data as Record<string, unknown>
 }

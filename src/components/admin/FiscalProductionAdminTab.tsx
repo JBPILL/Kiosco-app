@@ -4,6 +4,7 @@ import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Modal } from '../ui/Modal'
 import { validarCUIT } from '../../lib/cuitUtils'
+import { PilotCapabilitiesAdminSection } from './PilotCapabilitiesAdminSection'
 import {
   enmascararFechaInicioActividades,
   errorFechaInicioActividades,
@@ -189,6 +190,7 @@ export function FiscalProductionAdminTab({ onAuditoriaActualizada }: FiscalProdu
   }
 
   return (
+    <div className="space-y-6">
     <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 sm:p-6 shadow-xs space-y-5">
       {/* Cabecera */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 dark:border-gray-700 pb-4">
@@ -566,6 +568,9 @@ export function FiscalProductionAdminTab({ onAuditoriaActualizada }: FiscalProdu
           </div>
         </form>
       </Modal>
+    </div>
+
+    <PilotCapabilitiesAdminSection onAuditoriaActualizada={onAuditoriaActualizada} />
     </div>
   )
 }

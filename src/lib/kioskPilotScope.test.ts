@@ -1,7 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ERROR_FACTURACION_FUERA_DE_ALCANCE, ERROR_ENVASE_FUERA_DE_ALCANCE,
   ERROR_DEVOLUCIONES_FUERA_DE_ALCANCE, ejecutarCheckoutConAlcanceFiscal,
   errorCheckoutFueraDeAlcance, errorDevolucionFueraDeAlcance } from './kioskPilotScope'
+
+beforeEach(() => {
+  vi.stubEnv('VITE_KIOSKO_PILOT_STRICT_SCOPE', 'true')
+  vi.stubEnv('VITE_KIOSKO_ENVASES_TRANSACCIONAL', 'false')
+  vi.stubEnv('VITE_KIOSKO_DEVOLUCIONES_EFECTIVO', 'false')
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 describe('alcance estricto del piloto KioskoPOS', () => {
   it('rechaza facturación antes de iniciar el checkout y no invoca el emisor', async () => {

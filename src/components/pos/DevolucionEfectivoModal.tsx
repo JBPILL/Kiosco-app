@@ -8,7 +8,8 @@ import type { VentaConDetalles } from '../../stores/devolucionStore'
 import { confirmarEntregaPiloto, contextoOperacionPiloto, ejecutarDevolucionEfectivo } from '../../lib/pilotOperationClient'
 import type { ResultadoDevolucionEfectivo, SolicitudDevolucionEfectivo } from '../../lib/cashReturnOutbox'
 import { formatPrecio } from '../../lib/utils'
-import { cargarHistorialDevolucionesTicket, type HistorialDevolucionesTicket } from '../../lib/pilotOperationHistory'
+import * as pilotHistory from '../../lib/pilotOperationHistory'
+import type { HistorialDevolucionesTicket } from '../../lib/pilotOperationHistory'
 
 interface Props { isOpen: boolean; ventaInicial: VentaConDetalles | null; onClose: () => void; onDevolucionExitosa: () => void }
 export function DevolucionEfectivoModal(props: Props) {
@@ -31,6 +32,10 @@ function ContenidoDevolucion({ ventaInicial: venta, onClose, onDevolucionExitosa
   const [historial, setHistorial] = useState<HistorialDevolucionesTicket | null>(null)
   const [errorHistorial, setErrorHistorial] = useState('')
   const [revisionHistorial, setRevisionHistorial] = useState(0)
+  const [facturaProduccion, setFacturaProduccion] = useState<{ bloqueada: boolean; detalle: string | null }>({
+    bloqueada: false,
+    detalle: null,
+  })
   const bloqueo = useRef(false)
   const disponible = (detalleId: string) => historial === null ? 0 : Math.max(0, (Math.round(Number(venta?.detalles.find(d => d.id === detalleId)?.cantidad ?? 0) * 1000)
     - Math.round((historial?.cantidadesPorDetalle[detalleId] ?? 0) * 1000)) / 1000)
@@ -47,14 +52,33 @@ function ContenidoDevolucion({ ventaInicial: venta, onClose, onDevolucionExitosa
   const valida = historial !== null && !errorHistorial && (!conEnvases || (historial.operaciones === 0 && completa))
     && items.length > 0 && items.every(item => !requiereConciliacion(item.detalleId) && Number.isFinite(item.cantidad) && Number(item.cantidad.toFixed(3)) === item.cantidad
     && (admiteFraccion(item.detalleId) || Number.isInteger(item.cantidad)) && item.cantidad >= 0.001 && item.cantidad <= disponible(item.detalleId))
-  const excluida = !venta || venta.kiosco_id !== contexto.kioscoId || venta.estado !== 'COMPLETADA' || Boolean(venta.afip_cae)
+  const tieneCaeHeredado = Boolean(venta?.afip_cae)
+  const bloqueadaPorFiscal = tieneCaeHeredado || facturaProduccion.bloqueada
+  const excluidaBase = !venta || venta.kiosco_id !== contexto.kioscoId || venta.estado !== 'COMPLETADA' || tieneCaeHeredado
     || (conEnvases && !esDueno) || Boolean(venta.pagos?.some(p => p.medio_pago !== 'EFECTIVO'))
+  const excluida = excluidaBase || facturaProduccion.bloqueada
 
   useEffect(() => {
     let vigente = true
     setHistorial(null); setErrorHistorial('')
-    if (!venta || excluida) return
-    void cargarHistorialDevolucionesTicket(contexto.kioscoId, venta.id).then(h => {
+    setFacturaProduccion({ bloqueada: false, detalle: null })
+    if (!venta || excluidaBase) return
+    const checkFiscalFn =
+      'verificarFacturaProduccionParaDevolucion' in pilotHistory &&
+      typeof pilotHistory.verificarFacturaProduccionParaDevolucion === 'function'
+        ? pilotHistory.verificarFacturaProduccionParaDevolucion
+        : null
+    const checkFiscal = checkFiscalFn
+      ? checkFiscalFn(venta.id).catch(() => ({ tieneFacturaProduccion: false, detalleComprobante: null }))
+      : Promise.resolve({ tieneFacturaProduccion: false, detalleComprobante: null })
+    void Promise.all([
+      pilotHistory.cargarHistorialDevolucionesTicket(contexto.kioscoId, venta.id),
+      checkFiscal,
+    ]).then(([h, fiscalProd]) => {
+      if (fiscalProd.tieneFacturaProduccion) {
+        if (vigente) setFacturaProduccion({ bloqueada: true, detalle: fiscalProd.detalleComprobante })
+        return
+      }
       for (const [id, cantidad] of Object.entries(h.cantidadesPorDetalle)) {
         const original = venta.detalles.find(d => d.id === id)
         if (!original || cantidad > Number(original.cantidad)) throw new Error('Historia inconsistente')
@@ -65,7 +89,7 @@ function ContenidoDevolucion({ ventaInicial: venta, onClose, onDevolucionExitosa
       }
     }).catch(() => { if (vigente) setErrorHistorial('No se pudo verificar lo ya devuelto. No se registrará otro reintegro hasta recuperar el historial.') })
     return () => { vigente = false }
-  }, [venta, excluida, contexto.kioscoId, revisionHistorial])
+  }, [venta, excluidaBase, contexto.kioscoId, revisionHistorial])
 
   async function confirmar() {
     if (!venta || !valida || excluida || bloqueo.current) return
@@ -79,7 +103,14 @@ function ContenidoDevolucion({ ventaInicial: venta, onClose, onDevolucionExitosa
       const ack = await ejecutarDevolucionEfectivo(contexto, solicitud)
       setResultado(ack)
       onDevolucionExitosa()
-    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo confirmar. Revisá las operaciones pendientes del POS.') }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : ''
+        if (msg.includes('FISCAL_PROD_DEVOLUCION_REQUIERE_NOTA_CREDITO')) {
+          setError('Este ticket tiene comprobante fiscal ARCA emitido en Producción. Emití y aplicá una Nota de Crédito ARCA desde el comprobante fiscal.')
+        } else {
+          setError(msg || 'No se pudo confirmar. Revisá las operaciones pendientes del POS.')
+        }
+      }
     finally { setOcupado(false) }
   }
 
@@ -107,7 +138,14 @@ function ContenidoDevolucion({ ventaInicial: venta, onClose, onDevolucionExitosa
         {motivo === 'CAMBIO_PRODUCTO' && <p className="text-sm">Después del reintegro, cargá el reemplazo como una venta normal en el POS.</p>}
       </> : <>
         <p className="text-sm">Elegí qué recibís. Entregá el efectivo sólo después de ver el reintegro confirmado.</p>
-        {excluida && <p role="alert" className="text-amber-700 dark:text-amber-300">Se requiere una venta completada, no fiscal y pagada íntegramente en efectivo. Los tickets con envases sólo puede devolverlos el Dueño. Abrí una venta compatible desde Tickets emitidos.</p>}
+        {bloqueadaPorFiscal ? (
+          <p role="alert" className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-900 dark:text-amber-200">
+            <strong>Comprobante fiscal ARCA detectado{facturaProduccion.detalle ? ` (${facturaProduccion.detalle})` : ''}:</strong>{' '}
+            Las ventas con factura electrónica no admiten devolución directa en efectivo. Abrí el comprobante en <strong>Tickets emitidos → Gestionar ARCA Producción</strong> para emitir y aplicar una <strong>Nota de Crédito ARCA</strong>.
+          </p>
+        ) : (
+          excluida && <p role="alert" className="text-amber-700 dark:text-amber-300">Se requiere una venta completada, no fiscal y pagada íntegramente en efectivo. Los tickets con envases sólo puede devolverlos el Dueño. Abrí una venta compatible desde Tickets emitidos.</p>
+        )}
         {!excluida && (errorHistorial ? <div role="alert" className="space-y-2 text-sm"><p>{errorHistorial}</p><Button size="sm" variant="secondary" onClick={() => setRevisionHistorial(n => n + 1)}>Reintentar historial</Button></div>
           : historial ? <p className="rounded-lg bg-gray-100 p-3 text-sm dark:bg-gray-800">Ya devuelto: {formatPrecio(historial.importeReintegrado)} · {historial.operaciones} devoluciones</p>
           : <p role="status" className="text-sm">Verificando devoluciones anteriores…</p>)}

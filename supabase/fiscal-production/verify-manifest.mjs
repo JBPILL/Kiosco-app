@@ -8,7 +8,8 @@ const dir = path.dirname(fileURLToPath(import.meta.url))
 const manifestPath = path.join(dir, 'manifest.json')
 
 export function sha256File(filePath) {
-  return createHash('sha256').update(readFileSync(filePath)).digest('hex')
+  const normalized = readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n')
+  return createHash('sha256').update(normalized, 'utf8').digest('hex')
 }
 
 export function verifyFiscalProductionManifest() {
