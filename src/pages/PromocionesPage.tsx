@@ -656,593 +656,595 @@ export function PromocionesPage() {
         isOpen={modalFormOpen}
         onClose={() => setModalFormOpen(false)}
         title={promoEnEdicion ? 'Editar Regla de Promoción' : 'Nueva Regla de Promoción'}
-        size="lg"
+        subtitle="Configurá descuentos automáticos 2×1, por volumen, porcentaje o combos en el punto de venta."
+        size="3xl"
+        adaptive
+        maxWidthRem={72}
         footer={
           <div className="flex justify-end gap-2 w-full">
             <Button
               type="button"
+              size="sm"
               variant="secondary"
               onClick={() => setModalFormOpen(false)}
             >
               Cancelar
             </Button>
-            <Button type="submit" form="modal-promo-form" variant="primary" disabled={guardando}>
+            <Button type="submit" size="sm" form="modal-promo-form" variant="primary" disabled={guardando}>
               {guardando ? 'Guardando...' : (promoEnEdicion ? 'Guardar Cambios' : 'Crear Promoción')}
             </Button>
           </div>
         }
       >
-        <form id="modal-promo-form" onSubmit={handleSubmit} className="space-y-3">
-          {/* Nombre */}
-          <div>
-            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-              Nombre de la Promoción *
-            </label>
-            <Input
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              placeholder="Ej: 2x1 Alfajores Jorgito, Promo Cervezas 3x2, etc."
-              required
-            />
-          </div>
-
-          {/* Tipo de Regla */}
-          <div>
-            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-              Tipo de Promoción
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setTipo('NXM')
-                  if (Number(cantidadMinima) < 2) setCantidadMinima('2')
-                  if (Number(cantidadPaga) < 1) setCantidadPaga('1')
-                }}
-                className={`p-2 rounded-xl border text-left transition-all ${
-                  tipo === 'NXM'
-                    ? 'border-indigo-600 bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 font-bold ring-2 ring-indigo-500'
-                    : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                <p className="text-xs font-bold">NxM (Llevá X, Pagá Y)</p>
-                <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">2x1, 3x2, 4x3</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTipo('VOLUMEN')
-                  if (Number(cantidadMinima) < 2) setCantidadMinima('2')
-                }}
-                className={`p-2.5 rounded-xl border text-left transition-all ${
-                  tipo === 'VOLUMEN'
-                    ? 'border-purple-600 bg-purple-50/80 dark:bg-purple-950/40 text-purple-900 dark:text-purple-200 font-bold ring-2 ring-purple-500'
-                    : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                <p className="text-xs font-bold">Por Volumen</p>
-                <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">Precio mayorista x cant</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTipo('PORCENTAJE')
-                  if (!cantidadMinima || Number(cantidadMinima) < 1) setCantidadMinima('1')
-                }}
-                className={`p-2.5 rounded-xl border text-left transition-all ${
-                  tipo === 'PORCENTAJE'
-                    ? 'border-amber-600 bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 font-bold ring-2 ring-amber-500'
-                    : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                <p className="text-xs font-bold">Descuento Directo</p>
-                <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">% de descuento fijo</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTipo('COMBO')}
-                className={`p-2.5 rounded-xl border text-left transition-all ${
-                  tipo === 'COMBO'
-                    ? 'border-teal-600 bg-teal-50/80 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 font-bold ring-2 ring-teal-500'
-                    : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                <p className="text-xs font-bold">Combo / Pack</p>
-                <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">Varios productos juntos</p>
-              </button>
-            </div>
-          </div>
-
-          {/* Ámbito: Producto vs Categoría (Solo para promociones individuales) */}
-          {tipo !== 'COMBO' && (
+        <form id="modal-promo-form" onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-12 adaptive-modal-grid items-start">
+          {/* Columna izquierda: Identidad, Tipo de Regla, Vigencia y Estado */}
+          <div className="md:col-span-6 adaptive-modal-card adaptive-modal-stack rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/40 min-w-0">
             <div>
               <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                ¿A qué se aplica?
+                Nombre de la Promoción *
               </label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAmbito('PRODUCTO')}
-                  className={`flex-1 py-1.5 rounded-lg border text-xs font-semibold ${
-                    ambito === 'PRODUCTO'
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'
-                  }`}
-                >
-                  Producto Específico
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAmbito('CATEGORIA')}
-                  className={`flex-1 py-1.5 rounded-lg border text-xs font-semibold ${
-                    ambito === 'CATEGORIA'
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'
-                  }`}
-                >
-                  Categoría Completa
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Selector de Producto */}
-          {tipo !== 'COMBO' && ambito === 'PRODUCTO' && (
-            <div className="space-y-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700">
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
-                Seleccionar Producto
-              </label>
-              <input
-                type="text"
-                value={filtroProductoModal}
-                onChange={(e) => setFiltroProductoModal(e.target.value)}
-                placeholder="Filtrar productos por nombre o código..."
-                className="w-full h-8 px-2.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+              <Input
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                placeholder="Ej: 2x1 Alfajores Jorgito, Promo Cervezas 3x2, etc."
+                required
               />
-              <select
-                value={productoId}
-                onChange={(e) => setProductoId(e.target.value)}
-                className="w-full h-9 px-2 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-                required
-              >
-                <option value="">-- Seleccionar producto --</option>
-                {productosFiltradosModal.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.descripcion} ({formatPrecio(p.precio_venta)})
-                  </option>
-                ))}
-              </select>
-              {productoSeleccionadoObj && (
-                <p className="text-[11px] text-gray-500">
-                  Precio venta actual: <strong>{formatPrecio(productoSeleccionadoObj.precio_venta)}</strong> | Stock: {productoSeleccionadoObj.stock_actual}
-                </p>
-              )}
             </div>
-          )}
 
-          {/* Selector de Categoría */}
-          {tipo !== 'COMBO' && ambito === 'CATEGORIA' && (
-            <div className="space-y-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700">
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
-                Seleccionar Categoría
+            {/* Tipo de Regla */}
+            <div>
+              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                Tipo de Promoción
               </label>
-              <select
-                value={categoriaId}
-                onChange={(e) => setCategoriaId(e.target.value)}
-                className="w-full h-9 px-2 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-                required
-              >
-                <option value="">-- Seleccionar categoría --</option>
-                {categorias.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* Constructor de COMBO / PACK */}
-          {tipo === 'COMBO' && (
-            <div className="space-y-3 p-3.5 rounded-xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-gray-800 dark:text-gray-200">
-                  Productos que integran el combo *
-                </label>
-                <span className="text-[11px] text-gray-500">Mínimo 2 productos</span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTipo('NXM')
+                    if (Number(cantidadMinima) < 2) setCantidadMinima('2')
+                    if (Number(cantidadPaga) < 1) setCantidadPaga('1')
+                  }}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    tipo === 'NXM'
+                      ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 font-bold shadow-2xs'
+                      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
+                  }`}
+                >
+                  <p className="text-xs font-bold">NxM (Llevá X, Pagá Y)</p>
+                  <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">2x1, 3x2, 4x3</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTipo('VOLUMEN')
+                    if (Number(cantidadMinima) < 2) setCantidadMinima('2')
+                  }}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    tipo === 'VOLUMEN'
+                      ? 'border-purple-300 dark:border-purple-700 bg-purple-50/90 dark:bg-purple-950/50 text-purple-900 dark:text-purple-200 font-bold shadow-2xs'
+                      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
+                  }`}
+                >
+                  <p className="text-xs font-bold">Por Volumen</p>
+                  <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">Precio mayorista x cant</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTipo('PORCENTAJE')
+                    if (!cantidadMinima || Number(cantidadMinima) < 1) setCantidadMinima('1')
+                  }}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    tipo === 'PORCENTAJE'
+                      ? 'border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 font-bold shadow-2xs'
+                      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
+                  }`}
+                >
+                  <p className="text-xs font-bold">Descuento Directo</p>
+                  <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">% de descuento fijo</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTipo('COMBO')}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    tipo === 'COMBO'
+                      ? 'border-teal-300 dark:border-teal-700 bg-teal-50/90 dark:bg-teal-950/50 text-teal-900 dark:text-teal-200 font-bold shadow-2xs'
+                      : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
+                  }`}
+                >
+                  <p className="text-xs font-bold">Combo / Pack</p>
+                  <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">Varios productos juntos</p>
+                </button>
               </div>
+            </div>
 
-              {/* Lista de productos ya agregados al combo */}
-              {itemsCombo.length === 0 ? (
-                <p className="text-xs text-gray-500 italic p-3 bg-white dark:bg-gray-800 rounded-lg border border-dashed border-gray-300 dark:border-gray-700 text-center">
-                  El combo aún no tiene productos. Agregá al menos 2 productos abajo.
-                </p>
-              ) : (
-                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                  {itemsCombo.map((ic, idx) => {
-                    const prod = productos.find((p) => p.id === ic.producto_id)
-                    const subtotalItem = prod ? prod.precio_venta * ic.cantidad : 0
-                    return (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">
-                            {prod?.descripcion || 'Producto'}
-                          </p>
-                          <p className="text-[10px] text-gray-500">
-                            Unitario: {prod ? formatPrecio(prod.precio_venta) : '$0'}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="number"
-                            min="0.001"
-                            step="any"
-                            value={ic.cantidad}
-                            onChange={(e) => {
-                              const nuevaCant = parseFloat(e.target.value) || 0
-                              setItemsCombo((prev) =>
-                                prev.map((item, i) => (i === idx ? { ...item, cantidad: nuevaCant } : item))
-                              )
-                            }}
-                            className="w-20 h-7 text-xs font-semibold text-center border border-gray-200 dark:border-gray-700 rounded bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100"
-                            placeholder="Cant"
-                          />
-                          <span className="text-xs text-gray-500 w-6">
-                            {prod?.unidad_medida === 'KG' ? 'kg' : 'u.'}
-                          </span>
-                          <span className="text-xs font-bold text-gray-700 dark:text-gray-300 w-16 text-right tabular-nums">
-                            {formatPrecio(subtotalItem)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setItemsCombo((prev) => prev.filter((_, i) => i !== idx))}
-                            className="p-1 text-red-600 hover:text-red-700 text-xs font-bold"
-                            title="Quitar del combo"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-
-              {/* Selector para agregar producto al combo */}
-              <div className="pt-2 border-t border-teal-200 dark:border-teal-800/60 space-y-2">
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                  <div className="sm:col-span-8">
-                    <select
-                      value={productoParaComboId}
-                      onChange={(e) => setProductoParaComboId(e.target.value)}
-                      className="w-full h-8 px-2 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            {/* Días de la semana */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+                  Días de Vigencia
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setDiasSeleccionados([])}
+                  className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
+                >
+                  {diasSeleccionados.length === 0 ? 'Todos los días' : 'Marcar todos los días'}
+                </button>
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {DIAS_SEMANA_OPCIONES.map((dia) => {
+                  const checked = diasSeleccionados.includes(dia.valor)
+                  return (
+                    <button
+                      key={dia.valor}
+                      type="button"
+                      onClick={() => handleToggleDia(dia.valor)}
+                      className={`py-1.5 text-xs font-bold rounded-xl border transition-all text-center cursor-pointer ${
+                        checked
+                          ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/55 text-indigo-800 dark:text-indigo-200 shadow-2xs'
+                          : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-50'
+                      }`}
                     >
-                      <option value="">-- Seleccionar producto para agregar --</option>
-                      {productos.map((p) => (
+                      {dia.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Rango de fechas opcional + Estado Activo */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Fecha Desde (Opcional)
+                </label>
+                <Input
+                  type="date"
+                  value={fechaInicio}
+                  onChange={(e) => setFechaInicio(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                  Fecha Hasta (Opcional)
+                </label>
+                <Input
+                  type="date"
+                  value={fechaFin}
+                  onChange={(e) => setFechaFin(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-0.5">
+              <input
+                type="checkbox"
+                id="activa_check"
+                checked={activa}
+                onChange={(e) => setActiva(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+              />
+              <label htmlFor="activa_check" className="text-xs font-semibold text-gray-700 dark:text-gray-300 cursor-pointer">
+                Promoción activa inmediatamente al guardar
+              </label>
+            </div>
+          </div>
+
+          {/* Columna derecha: Alcance (Producto / Categoría / Combo) y Condiciones numéricas */}
+          <div className="md:col-span-6 adaptive-modal-stack min-w-0">
+            {tipo !== 'COMBO' && (
+              <div className="adaptive-modal-card adaptive-modal-stack rounded-xl bg-gray-50/70 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    ¿A qué se aplica?
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAmbito('PRODUCTO')}
+                      className={`py-1.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        ambito === 'PRODUCTO'
+                          ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/55 text-indigo-800 dark:text-indigo-200 shadow-2xs'
+                          : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      Producto Específico
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAmbito('CATEGORIA')}
+                      className={`py-1.5 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        ambito === 'CATEGORIA'
+                          ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/55 text-indigo-800 dark:text-indigo-200 shadow-2xs'
+                          : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      Categoría Completa
+                    </button>
+                  </div>
+                </div>
+
+                {ambito === 'PRODUCTO' ? (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+                      Seleccionar Producto
+                    </label>
+                    <input
+                      type="text"
+                      value={filtroProductoModal}
+                      onChange={(e) => setFiltroProductoModal(e.target.value)}
+                      placeholder="Filtrar productos por nombre o código..."
+                      className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                    />
+                    <select
+                      value={productoId}
+                      onChange={(e) => setProductoId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                      required
+                    >
+                      <option value="">-- Seleccionar producto --</option>
+                      {productosFiltradosModal.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.descripcion} ({formatPrecio(p.precio_venta)} {p.unidad_medida === 'KG' ? '/kg' : 'c/u'})
+                          {p.descripcion} ({formatPrecio(p.precio_venta)})
+                        </option>
+                      ))}
+                    </select>
+                    {productoSeleccionadoObj && (
+                      <p className="text-[11px] text-gray-500">
+                        Precio venta actual: <strong className="tabular-nums">{formatPrecio(productoSeleccionadoObj.precio_venta)}</strong> | Stock: {productoSeleccionadoObj.stock_actual}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+                      Seleccionar Categoría
+                    </label>
+                    <select
+                      value={categoriaId}
+                      onChange={(e) => setCategoriaId(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                      required
+                    >
+                      <option value="">-- Seleccionar categoría --</option>
+                      {categorias.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nombre}
                         </option>
                       ))}
                     </select>
                   </div>
-                  <div className="sm:col-span-2">
-                    <input
-                      type="number"
-                      min="0.001"
-                      step="any"
-                      value={cantidadParaCombo}
-                      onChange={(e) => setCantidadParaCombo(e.target.value)}
-                      placeholder="Cant / kg"
-                      className="w-full h-8 px-2 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 font-medium text-center"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      className="w-full h-8 text-xs font-bold whitespace-nowrap"
-                      onClick={() => {
-                        if (!productoParaComboId) {
-                          toast.error('Seleccioná un producto para agregar al combo')
-                          return
-                        }
-                        const cantNum = parseFloat(cantidadParaCombo)
-                        if (isNaN(cantNum) || cantNum <= 0) {
-                          toast.error('Ingresá una cantidad válida')
-                          return
-                        }
-                        if (itemsCombo.some((it) => it.producto_id === productoParaComboId)) {
-                          toast.error('Este producto ya está en el combo')
-                          return
-                        }
-                        setItemsCombo((prev) => [
-                          ...prev,
-                          { producto_id: productoParaComboId, cantidad: cantNum },
-                        ])
-                        setProductoParaComboId('')
-                        setCantidadParaCombo('1')
-                      }}
-                    >
-                      + Agregar
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Definición del Precio Promocional del Combo */}
-              <div className="p-3 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 space-y-2">
-                <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400">
-                  <span>Suma regular individual:</span>
-                  <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">
-                    {formatPrecio(sumaRegularCombo)}
-                  </span>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-teal-700 dark:text-teal-300 mb-1">
-                    Precio Especial del Combo Completo ($) *
-                  </label>
-                  <Input
-                    type="number"
-                    min="1"
-                    step="any"
-                    value={precioCombo}
-                    onChange={(e) => setPrecioCombo(e.target.value)}
-                    placeholder="Ej: 8500"
-                    required
-                  />
-                </div>
-
-                {Number(precioCombo) > 0 && sumaRegularCombo > 0 && (
-                  <div className="flex items-center justify-between text-xs p-2 rounded bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 font-semibold">
-                    <span>Ahorro del cliente:</span>
-                    <span>
-                      {formatPrecio(Math.max(0, sumaRegularCombo - Number(precioCombo)))} ({sumaRegularCombo > 0 ? Math.round((Math.max(0, sumaRegularCombo - Number(precioCombo)) / sumaRegularCombo) * 100) : 0}% OFF)
-                    </span>
-                  </div>
                 )}
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Configuración según el tipo seleccionado (NxM, Volumen, Porcentaje) */}
-          {tipo !== 'COMBO' && (
-            <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 space-y-3">
-              {tipo === 'NXM' && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      Llevás (Unidades) *
-                    </label>
-                    <Input
-                      type="number"
-                      min="2"
-                      step="1"
-                      value={cantidadMinima}
-                      onChange={(e) => setCantidadMinima(e.target.value)}
-                      placeholder="Ej: 2, 3"
-                      required
-                    />
+            {/* Constructor de COMBO / PACK */}
+            {tipo === 'COMBO' && (
+              <div className="adaptive-modal-card adaptive-modal-stack rounded-xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-gray-800 dark:text-gray-200">
+                    Productos que integran el combo *
+                  </label>
+                  <span className="text-[11px] text-gray-500">Mínimo 2 productos</span>
+                </div>
+
+                {itemsCombo.length === 0 ? (
+                  <p className="text-xs text-gray-500 italic p-2.5 bg-white dark:bg-gray-800 rounded-lg border border-dashed border-gray-300 dark:border-gray-700 text-center">
+                    El combo aún no tiene productos. Agregá al menos 2 productos abajo.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                    {itemsCombo.map((ic, idx) => {
+                      const prod = productos.find((p) => p.id === ic.producto_id)
+                      const subtotalItem = prod ? prod.precio_venta * ic.cantidad : 0
+                      return (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-semibold text-gray-900 dark:text-gray-100 truncate">
+                              {prod?.descripcion || 'Producto'}
+                            </p>
+                            <p className="text-[10px] text-gray-500 tabular-nums">
+                              Unitario: {prod ? formatPrecio(prod.precio_venta) : '$0'}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min="0.001"
+                              step="any"
+                              value={ic.cantidad}
+                              onChange={(e) => {
+                                const nuevaCant = parseFloat(e.target.value) || 0
+                                setItemsCombo((prev) =>
+                                  prev.map((item, i) => (i === idx ? { ...item, cantidad: nuevaCant } : item))
+                                )
+                              }}
+                              className="adaptive-keep-padding w-16 h-7 text-xs font-semibold text-center border border-gray-200 dark:border-gray-700 rounded bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+                              placeholder="Cant"
+                            />
+                            <span className="text-xs text-gray-500 w-5">
+                              {prod?.unidad_medida === 'KG' ? 'kg' : 'u.'}
+                            </span>
+                            <span className="text-xs font-bold text-gray-700 dark:text-gray-300 w-16 text-right tabular-nums">
+                              {formatPrecio(subtotalItem)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setItemsCombo((prev) => prev.filter((_, i) => i !== idx))}
+                              className="p-1 text-red-600 hover:text-red-700 text-xs font-bold cursor-pointer"
+                              title="Quitar del combo"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
+                )}
+
+                <div className="pt-2 border-t border-teal-200 dark:border-teal-800/60">
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
+                    <div className="sm:col-span-7">
+                      <select
+                        value={productoParaComboId}
+                        onChange={(e) => setProductoParaComboId(e.target.value)}
+                        className="w-full px-2 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                      >
+                        <option value="">-- Seleccionar producto --</option>
+                        {productos.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.descripcion} ({formatPrecio(p.precio_venta)} {p.unidad_medida === 'KG' ? '/kg' : 'c/u'})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <input
+                        type="number"
+                        min="0.001"
+                        step="any"
+                        value={cantidadParaCombo}
+                        onChange={(e) => setCantidadParaCombo(e.target.value)}
+                        placeholder="Cant"
+                        className="w-full px-2 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 font-medium text-center"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="teal"
+                        className="w-full whitespace-nowrap"
+                        onClick={() => {
+                          if (!productoParaComboId) {
+                            toast.error('Seleccioná un producto para agregar al combo')
+                            return
+                          }
+                          const cantNum = parseFloat(cantidadParaCombo)
+                          if (isNaN(cantNum) || cantNum <= 0) {
+                            toast.error('Ingresá una cantidad válida')
+                            return
+                          }
+                          if (itemsCombo.some((it) => it.producto_id === productoParaComboId)) {
+                            toast.error('Este producto ya está en el combo')
+                            return
+                          }
+                          setItemsCombo((prev) => [
+                            ...prev,
+                            { producto_id: productoParaComboId, cantidad: cantNum },
+                          ])
+                          setProductoParaComboId('')
+                          setCantidadParaCombo('1')
+                        }}
+                      >
+                        + Agregar
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-2.5 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400">
+                    <span>Suma regular individual:</span>
+                    <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">
+                      {formatPrecio(sumaRegularCombo)}
+                    </span>
+                  </div>
+
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      Pagás (Unidades) *
+                    <label className="block text-xs font-bold text-teal-700 dark:text-teal-300 mb-1">
+                      Precio Especial del Combo Completo ($) *
                     </label>
                     <Input
                       type="number"
                       min="1"
-                      step="1"
-                      value={cantidadPaga}
-                      onChange={(e) => setCantidadPaga(e.target.value)}
-                      placeholder="Ej: 1, 2"
+                      step="any"
+                      value={precioCombo}
+                      onChange={(e) => setPrecioCombo(e.target.value)}
+                      placeholder="Ej: 8500"
                       required
                     />
                   </div>
-                  <div className="col-span-2 text-xs text-indigo-700 dark:text-indigo-300 font-medium">
-                    Vista previa: Promoción {cantidadMinima}x{cantidadPaga} — El cliente paga {cantidadPaga} por cada {cantidadMinima} unidades.
-                  </div>
-                </div>
-              )}
 
-              {tipo === 'VOLUMEN' && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      A partir de cuántas unidades *
-                    </label>
-                    <Input
-                      type="number"
-                      min="2"
-                      step="1"
-                      value={cantidadMinima}
-                      onChange={(e) => setCantidadMinima(e.target.value)}
-                      placeholder="Ej: 3, 6, 12"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      Beneficio por escala
-                    </label>
-                    <div className="flex gap-2 mb-2">
-                      <button
-                        type="button"
-                        onClick={() => setModoVolumen('PRECIO')}
-                        className={`flex-1 py-1 text-xs font-semibold rounded ${
-                          modoVolumen === 'PRECIO'
-                            ? 'bg-purple-600 text-white'
-                            : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border'
-                        }`}
-                      >
-                        Precio Unitario Especial ($)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setModoVolumen('PORCENTAJE')}
-                        className={`flex-1 py-1 text-xs font-semibold rounded ${
-                          modoVolumen === 'PORCENTAJE'
-                            ? 'bg-purple-600 text-white'
-                            : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border'
-                        }`}
-                      >
-                        Porcentaje OFF (%)
-                      </button>
+                  {Number(precioCombo) > 0 && sumaRegularCombo > 0 && (
+                    <div className="flex items-center justify-between text-xs p-2 rounded bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 font-semibold tabular-nums">
+                      <span>Ahorro del cliente:</span>
+                      <span>
+                        {formatPrecio(Math.max(0, sumaRegularCombo - Number(precioCombo)))} ({sumaRegularCombo > 0 ? Math.round((Math.max(0, sumaRegularCombo - Number(precioCombo)) / sumaRegularCombo) * 100) : 0}% OFF)
+                      </span>
                     </div>
-                    {modoVolumen === 'PRECIO' ? (
-                      <div>
-                        <Input
-                          type="number"
-                          min="1"
-                          step="1"
-                          value={precioUnitarioPromo}
-                          onChange={(e) => setPrecioUnitarioPromo(e.target.value)}
-                          placeholder="Ej: 800"
-                          required
-                        />
-                        <p className="text-[11px] text-gray-500 mt-1">
-                          Cada unidad costará este importe llevando {cantidadMinima} o más.
-                        </p>
-                      </div>
-                    ) : (
-                      <div>
-                        <Input
-                          type="number"
-                          min="1"
-                          max="100"
-                          step="1"
-                          value={descuentoPorcentaje}
-                          onChange={(e) => setDescuentoPorcentaje(e.target.value)}
-                          placeholder="Ej: 15"
-                          required
-                        />
-                        <p className="text-[11px] text-gray-500 mt-1">
-                          Se descontará este porcentaje en cada unidad llevando {cantidadMinima} o más.
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
-              )}
+              </div>
+            )}
 
-              {tipo === 'PORCENTAJE' && (
-                <div className="space-y-2">
-                  <div className="grid grid-cols-2 gap-3">
+            {/* Configuración según el tipo seleccionado (NxM, Volumen, Porcentaje) */}
+            {tipo !== 'COMBO' && (
+              <div className="adaptive-modal-card adaptive-modal-stack rounded-xl bg-gray-50/70 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+                {tipo === 'NXM' && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                        Llevás (Unidades) *
+                      </label>
+                      <Input
+                        type="number"
+                        min="2"
+                        step="1"
+                        value={cantidadMinima}
+                        onChange={(e) => setCantidadMinima(e.target.value)}
+                        placeholder="Ej: 2, 3"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                        Pagás (Unidades) *
+                      </label>
+                      <Input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={cantidadPaga}
+                        onChange={(e) => setCantidadPaga(e.target.value)}
+                        placeholder="Ej: 1, 2"
+                        required
+                      />
+                    </div>
+                    <div className="col-span-2 text-xs text-indigo-700 dark:text-indigo-300 font-medium">
+                      Vista previa: Promoción {cantidadMinima}×{cantidadPaga} — El cliente paga {cantidadPaga} por cada {cantidadMinima} unidades.
+                    </div>
+                  </div>
+                )}
+
+                {tipo === 'VOLUMEN' && (
+                  <div className="space-y-2.5">
                     <div>
                       <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
                         A partir de cuántas unidades *
                       </label>
                       <Input
                         type="number"
-                        min="1"
+                        min="2"
                         step="1"
                         value={cantidadMinima}
                         onChange={(e) => setCantidadMinima(e.target.value)}
-                        placeholder="Ej: 1, 3, 5"
+                        placeholder="Ej: 3, 6, 12"
                         required
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                        Porcentaje de Descuento (%) *
+                        Beneficio por escala
                       </label>
-                      <Input
-                        type="number"
-                        min="1"
-                        max="100"
-                        step="any"
-                        value={descuentoPorcentaje}
-                        onChange={(e) => setDescuentoPorcentaje(e.target.value)}
-                        placeholder="Ej: 10, 15, 20"
-                        required
-                      />
+                      <div className="grid grid-cols-2 gap-1.5 mb-2">
+                        <button
+                          type="button"
+                          onClick={() => setModoVolumen('PRECIO')}
+                          className={`py-1.5 px-2 text-xs font-bold rounded-xl border cursor-pointer ${
+                            modoVolumen === 'PRECIO'
+                              ? 'border-purple-300 dark:border-purple-700 bg-purple-50/90 dark:bg-purple-950/55 text-purple-800 dark:text-purple-200'
+                              : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700'
+                          }`}
+                        >
+                          Precio Unitario ($)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setModoVolumen('PORCENTAJE')}
+                          className={`py-1.5 px-2 text-xs font-bold rounded-xl border cursor-pointer ${
+                            modoVolumen === 'PORCENTAJE'
+                              ? 'border-purple-300 dark:border-purple-700 bg-purple-50/90 dark:bg-purple-950/55 text-purple-800 dark:text-purple-200'
+                              : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700'
+                          }`}
+                        >
+                          Porcentaje OFF (%)
+                        </button>
+                      </div>
+                      {modoVolumen === 'PRECIO' ? (
+                        <div>
+                          <Input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={precioUnitarioPromo}
+                            onChange={(e) => setPrecioUnitarioPromo(e.target.value)}
+                            placeholder="Ej: 800"
+                            required
+                          />
+                          <p className="adaptive-modal-help text-[11px] text-gray-500">
+                            Cada unidad costará este importe llevando {cantidadMinima} o más.
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="100"
+                            step="1"
+                            value={descuentoPorcentaje}
+                            onChange={(e) => setDescuentoPorcentaje(e.target.value)}
+                            placeholder="Ej: 15"
+                            required
+                          />
+                          <p className="adaptive-modal-help text-[11px] text-gray-500">
+                            Se descontará este porcentaje llevando {cantidadMinima} o más.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                    {Number(cantidadMinima) > 1
-                      ? `Llevando ${cantidadMinima} o más unidades, se descontará un ${descuentoPorcentaje || 0}% en cada una.`
-                      : `Se descontará un ${descuentoPorcentaje || 0}% directo desde la primera unidad.`}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
+                )}
 
-          {/* Días de la semana */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300">
-                Días de Vigencia
-              </label>
-              <button
-                type="button"
-                onClick={() => setDiasSeleccionados([])}
-                className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
-              >
-                {diasSeleccionados.length === 0 ? 'Todos los días' : 'Marcar todos los días'}
-              </button>
-            </div>
-            <div className="flex gap-1.5 flex-wrap">
-              {DIAS_SEMANA_OPCIONES.map((dia) => {
-                const checked = diasSeleccionados.includes(dia.valor)
-                return (
-                  <button
-                    key={dia.valor}
-                    type="button"
-                    onClick={() => handleToggleDia(dia.valor)}
-                    className={`px-3 py-1 text-xs font-bold rounded-lg border transition-all ${
-                      checked
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-50'
-                    }`}
-                  >
-                    {dia.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Rango de fechas opcional */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                Fecha Desde (Opcional)
-              </label>
-              <Input
-                type="date"
-                value={fechaInicio}
-                onChange={(e) => setFechaInicio(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
-                Fecha Hasta (Opcional)
-              </label>
-              <Input
-                type="date"
-                value={fechaFin}
-                onChange={(e) => setFechaFin(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* Estado Activo */}
-          <div className="flex items-center gap-2 pt-1">
-            <input
-              type="checkbox"
-              id="activa_check"
-              checked={activa}
-              onChange={(e) => setActiva(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
-            />
-            <label htmlFor="activa_check" className="text-xs font-semibold text-gray-700 dark:text-gray-300 cursor-pointer">
-              Promoción activa inmediatamente al guardar
-            </label>
+                {tipo === 'PORCENTAJE' && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                          A partir de cuántas unidades *
+                        </label>
+                        <Input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={cantidadMinima}
+                          onChange={(e) => setCantidadMinima(e.target.value)}
+                          placeholder="Ej: 1, 3, 5"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
+                          Porcentaje de Descuento (%) *
+                        </label>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="100"
+                          step="any"
+                          value={descuentoPorcentaje}
+                          onChange={(e) => setDescuentoPorcentaje(e.target.value)}
+                          placeholder="Ej: 10, 15, 20"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                      {Number(cantidadMinima) > 1
+                        ? `Llevando ${cantidadMinima} o más unidades, se descontará un ${descuentoPorcentaje || 0}% en cada una.`
+                        : `Se descontará un ${descuentoPorcentaje || 0}% directo desde la primera unidad.`}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </form>
       </Modal>

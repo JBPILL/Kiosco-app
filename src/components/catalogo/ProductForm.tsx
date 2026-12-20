@@ -246,9 +246,9 @@ export function ProductForm({ isOpen, onClose, categorias, producto, onGuardar }
             ? 'Actualizá precios, stock o características; los cambios impactan de inmediato en el mostrador.'
             : 'Completá los datos del producto o escaneá el código de barras con la lectora USB/Bluetooth.'
         }
-        size="2xl"
+        size="3xl"
         adaptive
-        maxWidthRem={64}
+        maxWidthRem={72}
         footer={
           <div className="flex flex-col sm:flex-row gap-2 w-full">
             <Button
@@ -256,7 +256,7 @@ export function ProductForm({ isOpen, onClose, categorias, producto, onGuardar }
               variant="secondary"
               disabled={guardando}
               onClick={onClose}
-              className="order-2 sm:order-1 sm:w-1/3 py-2 text-sm font-semibold"
+              className="order-2 sm:order-1 sm:w-1/3"
             >
               Cancelar
             </Button>
@@ -265,7 +265,7 @@ export function ProductForm({ isOpen, onClose, categorias, producto, onGuardar }
               form="product-form"
               variant="primary"
               loading={guardando}
-              className="order-1 sm:order-2 sm:w-2/3 py-2 text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+              className="order-1 sm:order-2 sm:w-2/3"
             >
               {producto ? 'Guardar Cambios' : 'Crear Producto'}
             </Button>
@@ -624,9 +624,9 @@ export function ProductForm({ isOpen, onClose, categorias, producto, onGuardar }
                                       precio_envase: String(tipo.precio),
                                     })
                                   }
-                                  className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold transition-all border cursor-pointer ${
+                                  className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all border cursor-pointer ${
                                     activo
-                                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                                      ? 'bg-indigo-50/90 dark:bg-indigo-950/55 text-indigo-800 dark:text-indigo-200 border-indigo-300 dark:border-indigo-700 shadow-2xs'
                                       : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700'
                                   }`}
                                 >

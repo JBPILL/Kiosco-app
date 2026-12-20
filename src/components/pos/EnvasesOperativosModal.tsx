@@ -252,9 +252,9 @@ function ContenidoEnvases({ onClose, administracion: administracionInicial, prod
         ? 'Controlá los vacíos del negocio, precios vigentes y envases pendientes de traer.'
         : 'Seleccioná el tipo de envase y la cantidad devuelta para descontar del ticket o abonar en efectivo.'
     }
-    size={administracion ? '2xl' : 'xl'}
+    size={administracion ? '3xl' : '2xl'}
     adaptive
-    maxWidthRem={administracion ? 64 : 56}
+    maxWidthRem={administracion ? 72 : 64}
     footer={administracion ? <div className="flex w-full items-center justify-between gap-3"><p className="text-xs text-gray-500 dark:text-gray-400">Los cambios se guardan al confirmar cada operación.</p><Button size="sm" variant="secondary" disabled={ocupado} onClick={onClose}>Cerrar</Button></div> : undefined}
   >
     <div className={`envases-controls adaptive-modal-stack ${administracion ? '' : 'envases-recepcion'}`}>

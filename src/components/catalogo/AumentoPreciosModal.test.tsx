@@ -12,7 +12,7 @@ vi.mock('../../stores/proveedorStore', () => ({ useProveedorStore: () => ({ prov
 vi.mock('../../stores/authStore', () => ({ useAuthStore: { getState: () => ({ usuario: { kiosco_id: 'k1' } }) } }))
 import { AumentoPreciosModal } from './AumentoPreciosModal'
 
-beforeEach(() => { resetDb(); vi.clearAllMocks(); localStorage.clear(); vi.stubEnv('VITE_AUDITORIA_MOTIVO_PRECIO', 'true') })
+beforeEach(() => { resetDb(); vi.clearAllMocks(); localStorage.clear(); vi.stubEnv('VITE_AUDITORIA_MOTIVO_PRECIO', 'true'); vi.stubEnv('VITE_KIOSKO_PILOT_STRICT_SCOPE', 'false') })
 afterEach(() => vi.unstubAllEnvs())
 
 it('no envía aumentos sin motivo', () => {

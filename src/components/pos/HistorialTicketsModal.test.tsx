@@ -42,6 +42,7 @@ describe('HistorialTicketsModal: acción de devolución', () => {
 
   it('oculta devolución en modo estricto y conserva ver/reimprimir', async () => {
     vi.stubEnv('VITE_KIOSKO_PILOT_STRICT_SCOPE', 'true')
+    vi.stubEnv('VITE_KIOSKO_DEVOLUCIONES_EFECTIVO', 'false')
     mocks.obtenerUltimasVentas.mockResolvedValue([venta])
 
     render(<HistorialTicketsModal isOpen onClose={vi.fn()} onIniciarDevolucion={vi.fn()} />)
