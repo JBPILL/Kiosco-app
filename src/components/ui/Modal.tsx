@@ -1,12 +1,15 @@
-import { useState, useEffect, useRef, useId } from 'react'
+import { useState, useEffect, useRef, useId, type CSSProperties } from 'react'
 
 interface ModalProps {
   isOpen: boolean
   onClose: () => void
   title: string
+  subtitle?: string
   children: React.ReactNode
   footer?: React.ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
+  adaptive?: boolean
+  maxWidthRem?: number
   zIndex?: string
 }
 
@@ -19,7 +22,27 @@ const sizeStyles = {
   '3xl': 'max-w-5xl',
 }
 
-export function Modal({ isOpen, onClose, title, children, footer, size = 'md', zIndex = 'z-50' }: ModalProps) {
+const adaptiveDefaultRem: Record<NonNullable<ModalProps['size']>, number> = {
+  sm: 32,
+  md: 44,
+  lg: 56,
+  xl: 60,
+  '2xl': 64,
+  '3xl': 68,
+}
+
+export function Modal({
+  isOpen,
+  onClose,
+  title,
+  subtitle,
+  children,
+  footer,
+  size = 'md',
+  adaptive = false,
+  maxWidthRem,
+  zIndex = 'z-50',
+}: ModalProps) {
   const titleId = useId()
   const overlayRef = useRef<HTMLDivElement>(null)
   const mouseDownOnOverlayRef = useRef(false)
@@ -84,6 +107,10 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md', z
     }
   }
 
+  const modalStyle: CSSProperties | undefined = adaptive
+    ? ({ '--modal-max-w': `${maxWidthRem ?? adaptiveDefaultRem[size]}rem` } as CSSProperties)
+    : undefined
+
   return (
     <div
       ref={overlayRef}
@@ -95,17 +122,25 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md', z
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        style={modalStyle}
         onClick={(e) => e.stopPropagation()}
-        className={`modal-container bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full ${sizeStyles[size]} max-h-[min(94vh,calc(100dvh-1.5rem))] my-auto flex flex-col border border-slate-300 dark:border-gray-700 ring-1 ring-slate-900/15 dark:ring-white/10 overflow-hidden animate-in fade-in zoom-in-95 duration-150`}
+        className={`modal-container ${adaptive ? 'adaptive-modal' : sizeStyles[size]} bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-h-[min(94vh,calc(100dvh-1.5rem))] my-auto flex flex-col border border-slate-300 dark:border-gray-700 ring-1 ring-slate-900/15 dark:ring-white/10 overflow-hidden animate-in fade-in zoom-in-95 duration-150`}
       >
         {/* Header con estilo de barra de ventana claramente delimitada */}
-        <div className="modal-header flex items-center justify-between px-4 sm:px-6 py-3 bg-slate-100/90 dark:bg-gray-800/95 border-b border-slate-200 dark:border-gray-700 flex-shrink-0">
-          <h2 id={titleId} className="text-base sm:text-lg font-bold text-slate-900 dark:text-gray-100 tracking-tight">
-            {title}
-          </h2>
+        <div className="modal-header flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-slate-100/90 dark:bg-gray-800/95 border-b border-slate-200 dark:border-gray-700 flex-shrink-0">
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="text-base sm:text-lg font-bold text-slate-900 dark:text-gray-100 tracking-tight truncate">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="text-xs text-slate-600 dark:text-gray-400 truncate mt-0.5" title={subtitle}>
+                {subtitle}
+              </p>
+            )}
+          </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-slate-200/80 dark:hover:bg-gray-700 active:scale-95 transition-all text-base font-bold cursor-pointer"
+            className="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 dark:text-gray-400 dark:hover:text-gray-200 hover:bg-slate-200/80 dark:hover:bg-gray-700 active:scale-95 transition-all text-base font-bold cursor-pointer"
             aria-label="Cerrar"
           >
             ✕
@@ -113,7 +148,7 @@ export function Modal({ isOpen, onClose, title, children, footer, size = 'md', z
         </div>
 
         {/* Body */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 overflow-y-auto overscroll-contain flex-1 min-h-0 flex flex-col bg-white dark:bg-gray-800">
+        <div className={`${adaptive ? 'adaptive-modal-body' : 'px-4 sm:px-6 py-3.5 sm:py-4'} overflow-y-auto overscroll-contain flex-1 min-h-0 flex flex-col bg-white dark:bg-gray-800`}>
           {children}
         </div>
 

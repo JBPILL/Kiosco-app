@@ -340,6 +340,7 @@ describe('POSPage: comprobantes escaneados', () => {
 
   it('en modo piloto estricto no busca ni abre la devolución al escanear un ticket', async () => {
     vi.stubEnv('VITE_KIOSKO_PILOT_STRICT_SCOPE', 'true')
+    vi.stubEnv('VITE_KIOSKO_DEVOLUCIONES_EFECTIVO', 'false')
     mocks.buscarVenta.mockResolvedValue({ id: 'abcdef1234567890' })
     await montar()
 

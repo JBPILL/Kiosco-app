@@ -1,0 +1,124 @@
+/* ==========================================================================
+   Modales Adaptativos a Escala de Fuente (90% / 100% / 115% / 130%)
+   y Altura del Viewport (1366x768, 1920x1080 y móvil)
+   ========================================================================== */
+
+:root {
+  --modal-max-w: 58rem;
+  --modal-pad-x: 1.25rem;
+  --modal-pad-y: 0.875rem;
+  --modal-header-py: 0.65rem;
+  --modal-footer-py: 0.65rem;
+  --modal-gap: 0.875rem;
+  --modal-card-pad: 0.85rem;
+  --modal-card-gap: 0.6rem;
+  --modal-input-py: 0.45rem;
+}
+
+.modal-container.adaptive-modal {
+  width: min(95vw, var(--modal-max-w));
+  max-width: min(95vw, var(--modal-max-w));
+  max-height: 94dvh;
+}
+
+.adaptive-modal .modal-header {
+  padding: var(--modal-header-py) var(--modal-pad-x);
+}
+
+.adaptive-modal .adaptive-modal-body {
+  padding: var(--modal-pad-y) var(--modal-pad-x);
+}
+
+.adaptive-modal .modal-footer {
+  padding: var(--modal-footer-py) var(--modal-pad-x);
+}
+
+.adaptive-modal .adaptive-modal-grid {
+  gap: var(--modal-gap);
+}
+
+.adaptive-modal .adaptive-modal-card {
+  padding: var(--modal-card-pad);
+}
+
+.adaptive-modal .adaptive-modal-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--modal-card-gap);
+}
+
+.adaptive-modal .adaptive-modal-help {
+  display: block;
+  margin-top: 0.2rem;
+  line-height: 1.3;
+}
+
+/* Comprimir inputs decorativamente (manteniendo intacta la legibilidad de la fuente elegida) */
+.adaptive-modal input:not([type="checkbox"]):not([type="radio"]):not(.adaptive-keep-padding),
+.adaptive-modal select:not(.adaptive-keep-padding) {
+  padding-top: var(--modal-input-py);
+  padding-bottom: var(--modal-input-py);
+}
+
+/* Escala Grande (115%): reduce espacios decorativos, conserva tamaño de texto elegido */
+html[data-font-size="grande"] .adaptive-modal {
+  --modal-pad-x: 1rem;
+  --modal-pad-y: 0.625rem;
+  --modal-header-py: 0.5rem;
+  --modal-footer-py: 0.5rem;
+  --modal-gap: 0.65rem;
+  --modal-card-pad: 0.68rem;
+  --modal-card-gap: 0.45rem;
+  --modal-input-py: 0.35rem;
+}
+
+/* Escala Extra Grande (130%): máxima compresión de márgenes/paddings y textos secundarios */
+html[data-font-size="extra"] .adaptive-modal {
+  --modal-pad-x: 0.85rem;
+  --modal-pad-y: 0.45rem;
+  --modal-header-py: 0.4rem;
+  --modal-footer-py: 0.4rem;
+  --modal-gap: 0.5rem;
+  --modal-card-pad: 0.55rem;
+  --modal-card-gap: 0.35rem;
+  --modal-input-py: 0.28rem;
+}
+
+@media (min-width: 768px) {
+  html[data-font-size="extra"] .adaptive-modal .adaptive-modal-help {
+    display: none;
+  }
+}
+
+/* Viewports de altura media (notebooks / 1366x768 con barra del navegador) */
+@media (max-height: 820px) {
+  .adaptive-modal {
+    --modal-pad-y: 0.6rem;
+    --modal-header-py: 0.5rem;
+    --modal-footer-py: 0.5rem;
+    --modal-gap: 0.65rem;
+    --modal-card-pad: 0.65rem;
+    --modal-card-gap: 0.45rem;
+    --modal-input-py: 0.35rem;
+  }
+}
+
+/* Viewports de baja altura (<= 720px útil, ej. 1366x768 con pestañas + barra de marcadores) */
+@media (max-height: 720px) {
+  .adaptive-modal {
+    --modal-pad-x: 0.9rem;
+    --modal-pad-y: 0.45rem;
+    --modal-header-py: 0.4rem;
+    --modal-footer-py: 0.4rem;
+    --modal-gap: 0.5rem;
+    --modal-card-pad: 0.55rem;
+    --modal-card-gap: 0.35rem;
+    --modal-input-py: 0.28rem;
+  }
+
+  @media (min-width: 768px) {
+    .adaptive-modal .adaptive-modal-help {
+      display: none;
+    }
+  }
+}

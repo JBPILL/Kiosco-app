@@ -515,15 +515,18 @@ export function ClientesPage() {
         isOpen={modalClienteOpen}
         onClose={() => setModalClienteOpen(false)}
         title={clienteEditando ? 'Modificar Datos del Cliente' : 'Registrar Nuevo Cliente'}
-        size="lg"
+        subtitle="Completá el nombre y WhatsApp del cliente para fiar mercadería y enviar recordatorios de cuenta."
+        size="xl"
+        adaptive
+        maxWidthRem={60}
         footer={
-          <div className="flex flex-col sm:flex-row gap-2.5 w-full">
+          <div className="flex flex-col sm:flex-row gap-2 w-full">
             <Button
               type="button"
               variant="secondary"
               disabled={guardandoCliente}
               onClick={() => setModalClienteOpen(false)}
-              className="order-2 sm:order-1 sm:w-1/3 py-2.5 text-sm font-semibold"
+              className="order-2 sm:order-1 sm:w-1/3 py-2 text-sm font-semibold"
             >
               Cancelar
             </Button>
@@ -532,57 +535,109 @@ export function ClientesPage() {
               form="form-cliente"
               variant="primary"
               loading={guardandoCliente}
-              className="order-1 sm:order-2 sm:w-2/3 py-2.5 text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+              className="order-1 sm:order-2 sm:w-2/3 py-2 text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
             >
               {clienteEditando ? 'Guardar Cambios' : 'Registrar Cliente'}
             </Button>
           </div>
         }
       >
-        <form id="form-cliente" onSubmit={handleGuardarCliente} className="space-y-4">
-          {/* Banner de Ayuda Rápida */}
-          <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/40 border-2 border-indigo-200 dark:border-indigo-800 rounded-xl flex items-center gap-3 text-xs text-indigo-950 dark:text-indigo-200">
-            <span className="font-bold uppercase text-[10px] tracking-wider px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900 border border-indigo-300 dark:border-indigo-700 shrink-0">
-              Guía
-            </span>
-            <p className="leading-relaxed font-medium">
-              Completá el nombre del cliente y su número de WhatsApp para poder fiarle mercadería y enviarle recordatorios de deuda con un solo clic.
-            </p>
-          </div>
-
-          {/* Bloque 1: Identificación y Contacto */}
-          <div className="space-y-3 bg-gray-50/60 dark:bg-gray-800/40 p-4 rounded-xl border-2 border-gray-200 dark:border-gray-700">
-            <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              1. Datos Principales
-            </p>
-            <div className="space-y-3">
-              <Input
-                label="Nombre o Apodo del Cliente *"
-                type="text"
-                placeholder="Ej: Don Carlos, Juan Pérez, Vecina Marta..."
-                value={formNombre}
-                onChange={(e) => setFormNombre(e.target.value)}
-                required
-                autoFocus
-              />
-
-              <div>
+        <form id="form-cliente" onSubmit={handleGuardarCliente} className="grid grid-cols-1 md:grid-cols-2 adaptive-modal-grid items-start">
+          {/* Columna izquierda: 1. Datos Principales + Datos opcionales */}
+          <div className="adaptive-modal-stack min-w-0">
+            <div className="adaptive-modal-card adaptive-modal-stack bg-gray-50/60 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700">
+              <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                1. Datos Principales
+              </p>
+              <div className="adaptive-modal-stack">
                 <Input
-                  label="Celular o WhatsApp (para avisos de deuda)"
-                  type="tel"
-                  placeholder="Ej: 11 2345-6789"
-                  value={formTelefono}
-                  onChange={(e) => setFormTelefono(e.target.value)}
+                  label="Nombre o Apodo del Cliente *"
+                  type="text"
+                  placeholder="Ej: Don Carlos, Juan Pérez, Vecina Marta..."
+                  value={formNombre}
+                  onChange={(e) => setFormNombre(e.target.value)}
+                  required
+                  autoFocus
                 />
-                <span className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 block">
-                  Permite enviarle su resumen de cuenta por WhatsApp automáticamente.
-                </span>
+
+                <div>
+                  <Input
+                    label="Celular o WhatsApp (para avisos de deuda)"
+                    type="tel"
+                    placeholder="Ej: 11 2345-6789"
+                    value={formTelefono}
+                    onChange={(e) => setFormTelefono(e.target.value)}
+                  />
+                  <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
+                    Permite enviarle su resumen de cuenta por WhatsApp automáticamente.
+                  </span>
+                </div>
               </div>
+            </div>
+
+            {/* Datos Extras y Facturación (integrado y limpio en columna izquierda) */}
+            <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-800">
+              <button
+                type="button"
+                onClick={() => setMostrarMasDatos((v) => !v)}
+                className="w-full flex items-center justify-between px-3 py-2 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors cursor-pointer"
+              >
+                <span>{mostrarMasDatos ? 'Ocultar datos fiscales y domicilio' : 'DNI, Email o Dirección (Opcional)'}</span>
+                <span className="font-mono text-xs">{mostrarMasDatos ? '▲' : '▼'}</span>
+              </button>
+
+              {mostrarMasDatos && (
+                <div className="adaptive-modal-card adaptive-modal-stack border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/40">
+                  <div>
+                    <Input
+                      label="DNI o CUIT (Facturación ARCA)"
+                      type="text"
+                      placeholder="Ej: 35123456 o 20-35123456-9"
+                      value={formDni}
+                      onChange={(e) => setFormDni(e.target.value)}
+                    />
+                    {formDni.trim().length > 0 && (() => {
+                      const validacion = validarDocumentoArgentino(formDni.trim())
+                      return (
+                        <div className="mt-1 flex items-center gap-1.5 text-xs">
+                          {validacion.valido ? (
+                            <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 text-[11px]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                              {validacion.tipo === 'CUIT' ? 'CUIT Válido (Módulo 11 Verificado)' : 'DNI Válido'}
+                            </span>
+                          ) : (
+                            <span className="text-red-600 dark:text-red-400 font-medium flex items-center gap-1 text-[11px]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                              {validacion.mensaje}
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })()}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <Input
+                      label="Correo Electrónico (Email)"
+                      type="email"
+                      placeholder="Ej: cliente@email.com"
+                      value={formEmail}
+                      onChange={(e) => setFormEmail(e.target.value)}
+                    />
+                    <Input
+                      label="Dirección o Domicilio"
+                      type="text"
+                      placeholder="Ej: San Martín 123"
+                      value={formDireccion}
+                      onChange={(e) => setFormDireccion(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Bloque 2: Cuenta Corriente y Límite de Fiado */}
-          <div className="space-y-3 bg-gray-50/60 dark:bg-gray-800/40 p-4 rounded-xl border-2 border-gray-200 dark:border-gray-700">
+          {/* Columna derecha: 2. Cuenta Corriente y Límite de Fiado */}
+          <div className="adaptive-modal-card adaptive-modal-stack bg-gray-50/60 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700 min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               2. Cuenta Corriente y Fiado
             </p>
@@ -600,11 +655,11 @@ export function ClientesPage() {
               />
 
               {/* Botones de selección rápida de límite */}
-              <div className="flex flex-wrap gap-2 mt-2">
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
                 <button
                   type="button"
                   onClick={() => setFormLimite('0')}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-lg border-2 transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                     formLimite === '0' || formLimite === ''
                       ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shadow-xs'
                       : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400'
@@ -617,7 +672,7 @@ export function ClientesPage() {
                     key={lim}
                     type="button"
                     onClick={() => setFormLimite(lim.toString())}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg border-2 transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer tabular-nums ${
                       formLimite === lim.toString()
                         ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shadow-xs'
                         : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400'
@@ -636,64 +691,6 @@ export function ClientesPage() {
               value={formNotas}
               onChange={(e) => setFormNotas(e.target.value)}
             />
-          </div>
-
-          {/* Bloque 3: Datos Extras y Facturación (Acordeón desplegable) */}
-          <div className="border-2 border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-800">
-            <button
-              type="button"
-              onClick={() => setMostrarMasDatos((v) => !v)}
-              className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors cursor-pointer"
-            >
-              <span>{mostrarMasDatos ? 'Ocultar datos fiscales y domicilio' : '¿Necesitás cargar DNI, Email o Dirección? (Opcional)'}</span>
-              <span className="font-mono text-xs">{mostrarMasDatos ? '▲' : '▼'}</span>
-            </button>
-
-            {mostrarMasDatos && (
-              <div className="px-4 pb-4 pt-2 space-y-3 border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/40">
-                <div>
-                  <Input
-                    label="DNI o CUIT (para Facturación Electrónica ARCA)"
-                    type="text"
-                    placeholder="Ej: 35123456 o 20-35123456-9"
-                    value={formDni}
-                    onChange={(e) => setFormDni(e.target.value)}
-                  />
-                  {formDni.trim().length > 0 && (() => {
-                    const validacion = validarDocumentoArgentino(formDni.trim())
-                    return (
-                      <div className="mt-1 flex items-center gap-1.5 text-xs">
-                        {validacion.valido ? (
-                          <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 text-[11px]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            {validacion.tipo === 'CUIT' ? 'CUIT Válido (Módulo 11 Verificado)' : 'DNI Válido'}
-                          </span>
-                        ) : (
-                          <span className="text-red-600 dark:text-red-400 font-medium flex items-center gap-1 text-[11px]">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                            {validacion.mensaje}
-                          </span>
-                        )}
-                      </div>
-                    )
-                  })()}
-                </div>
-                <Input
-                  label="Correo Electrónico (Email)"
-                  type="email"
-                  placeholder="Ej: cliente@email.com"
-                  value={formEmail}
-                  onChange={(e) => setFormEmail(e.target.value)}
-                />
-                <Input
-                  label="Dirección o Domicilio"
-                  type="text"
-                  placeholder="Ej: San Martín 123, Depto 4"
-                  value={formDireccion}
-                  onChange={(e) => setFormDireccion(e.target.value)}
-                />
-              </div>
-            )}
           </div>
         </form>
       </Modal>

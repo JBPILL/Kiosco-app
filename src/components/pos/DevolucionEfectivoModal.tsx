@@ -122,14 +122,22 @@ function ContenidoDevolucion({ ventaInicial: venta, onClose, onDevolucionExitosa
     finally { setOcupado(false) }
   }
 
-  const entrada = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 p-2 text-gray-900 dark:text-gray-100'
-  return <Modal isOpen onClose={ocupado ? () => {} : onClose} title="Devolución en efectivo" size="lg">
-    <div className="space-y-4">
+  const entrada = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2.5 py-1.5 text-sm text-gray-900 dark:text-gray-100'
+  return <Modal
+    isOpen
+    onClose={ocupado ? () => {} : onClose}
+    title="Devolución en efectivo"
+    subtitle="Elegí qué recibís. Entregá el efectivo sólo después de ver el reintegro confirmado."
+    size="lg"
+    adaptive
+    maxWidthRem={54}
+  >
+    <div className="adaptive-modal-stack">
       {error && <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{error}</p>}
       {resultado ? <>
         <h3 className="font-bold text-lg">Devolución registrada</h3>
-        <p>Reintegro confirmado: <strong>{formatPrecio(resultado.monto_total)}</strong></p>
-        {resultado.envases && <div className="rounded-lg border border-amber-500 p-3 text-sm">
+        <p>Reintegro confirmado: <strong className="tabular-nums">{formatPrecio(resultado.monto_total)}</strong></p>
+        {resultado.envases && <div className="rounded-lg border border-amber-500 p-2.5 text-sm">
           {resultado.envases.modalidad === 'CONSERVAR_ENVASES' ? <p>Los envases quedan en el kiosco. No entregues vacíos al cliente.</p>
             : <><p>Entregá también los vacíos registrados, después de verificar que no se hayan entregado antes:</p><ul>{resultado.envases.entregas.map(e => <li key={e.tipo_id}>{e.cantidad} × {e.tipo_id}</li>)}</ul></>}
         </div>}
@@ -137,44 +145,49 @@ function ContenidoDevolucion({ ventaInicial: venta, onClose, onDevolucionExitosa
         <Button fullWidth disabled={ocupado} onClick={() => void entregar()}>{resultado.envases?.modalidad === 'ENTREGAR_ENVASES' ? 'Ya verifiqué la entrega de efectivo y envases' : 'Ya verifiqué la entrega de efectivo'}</Button>
         {motivo === 'CAMBIO_PRODUCTO' && <p className="text-sm">Después del reintegro, cargá el reemplazo como una venta normal en el POS.</p>}
       </> : <>
-        <p className="text-sm">Elegí qué recibís. Entregá el efectivo sólo después de ver el reintegro confirmado.</p>
         {bloqueadaPorFiscal ? (
-          <p role="alert" className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-900 dark:text-amber-200">
+          <p role="alert" className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
             <strong>Comprobante fiscal ARCA detectado{facturaProduccion.detalle ? ` (${facturaProduccion.detalle})` : ''}:</strong>{' '}
             Las ventas con factura electrónica no admiten devolución directa en efectivo. Abrí el comprobante en <strong>Tickets emitidos → Gestionar ARCA Producción</strong> para emitir y aplicar una <strong>Nota de Crédito ARCA</strong>.
           </p>
         ) : (
-          excluida && <p role="alert" className="text-amber-700 dark:text-amber-300">Se requiere una venta completada, no fiscal y pagada íntegramente en efectivo. Los tickets con envases sólo puede devolverlos el Dueño. Abrí una venta compatible desde Tickets emitidos.</p>
+          excluida && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">Se requiere una venta completada, no fiscal y pagada íntegramente en efectivo. Los tickets con envases sólo puede devolverlos el Dueño. Abrí una venta compatible desde Tickets emitidos.</p>
         )}
-        {!excluida && (errorHistorial ? <div role="alert" className="space-y-2 text-sm"><p>{errorHistorial}</p><Button size="sm" variant="secondary" onClick={() => setRevisionHistorial(n => n + 1)}>Reintentar historial</Button></div>
-          : historial ? <p className="rounded-lg bg-gray-100 p-3 text-sm dark:bg-gray-800">Ya devuelto: {formatPrecio(historial.importeReintegrado)} · {historial.operaciones} devoluciones</p>
-          : <p role="status" className="text-sm">Verificando devoluciones anteriores…</p>)}
-        <fieldset disabled={ocupado || intentado || excluida || !historial || Boolean(errorHistorial)} className="space-y-3 disabled:opacity-60">
-          {conEnvases && <div className="rounded-xl border border-amber-500 p-3 space-y-3">
-            <p className="text-sm">Este ticket recibió envases. Se reintegra el efectivo que pagó el cliente y se le devuelven sus envases vacíos. Requiere devolver todos los artículos, sin devoluciones anteriores. Si faltan vacíos, la operación no se confirma.</p>
-            {historial !== null && historial.operaciones > 0 && <p role="alert">El ticket ya tiene devoluciones; requiere conciliación antes de continuar.</p>}
+        {!excluida && (errorHistorial ? <div role="alert" className="space-y-1.5 text-xs sm:text-sm"><p>{errorHistorial}</p><Button size="sm" variant="secondary" onClick={() => setRevisionHistorial(n => n + 1)}>Reintentar historial</Button></div>
+          : historial ? <p className="rounded-lg bg-gray-100 px-3 py-2 text-xs sm:text-sm dark:bg-gray-800 tabular-nums">Ya devuelto: {formatPrecio(historial.importeReintegrado)} · {historial.operaciones} devoluciones</p>
+          : <p role="status" className="text-xs sm:text-sm">Verificando devoluciones anteriores…</p>)}
+        <fieldset disabled={ocupado || intentado || excluida || !historial || Boolean(errorHistorial)} className="adaptive-modal-stack disabled:opacity-60">
+          {conEnvases && <div className="rounded-xl border border-amber-500 p-2.5 space-y-2">
+            <p className="text-xs sm:text-sm">Este ticket recibió envases. Se reintegra el efectivo que pagó el cliente y se le devuelven sus envases vacíos. Requiere devolver todos los artículos, sin devoluciones anteriores. Si faltan vacíos, la operación no se confirma.</p>
+            {historial !== null && historial.operaciones > 0 && <p role="alert" className="text-xs font-semibold">El ticket ya tiene devoluciones; requiere conciliación antes de continuar.</p>}
             <Button variant="secondary" size="sm" onClick={() => setSeleccion(Object.fromEntries(mercaderia.map(d => [d.id, { cantidad: String(d.cantidad), reingresaStock: seleccion[d.id]?.reingresaStock ?? true }])))}>Seleccionar devolución completa</Button>
           </div>}
-          {venta?.detalles.filter(d => !d.es_devolucion_envase).map(detalle => <div key={detalle.id} className="rounded-xl border border-gray-300 dark:border-gray-600 p-3 space-y-2">
-            <p className="font-semibold">{detalle.producto?.descripcion || 'Artículo del ticket'} · {Number(detalle.cantidad)} vendidos · {historial ? requiereConciliacion(detalle.id) ? 'saldo pendiente de conciliación' : `${disponible(detalle.id)} disponibles para devolver` : 'disponibilidad pendiente de verificar'}</p>
-            {requiereConciliacion(detalle.id) && <p role="alert" className="rounded-lg border border-amber-500 p-3 text-sm text-amber-800 dark:text-amber-200">Las devoluciones anteriores dejaron un saldo fraccionado de {disponible(detalle.id).toLocaleString('es-AR', { maximumFractionDigits: 3 })} unidades. Requiere conciliación: no se puede devolver como una unidad ni redondearlo. El Dueño debe conciliar esta línea antes de continuar.</p>}
-            <fieldset disabled={requiereConciliacion(detalle.id)} className="space-y-2 disabled:opacity-60">
-            <div className="flex items-end gap-2">
-              <div className="min-w-0 flex-1"><QuantityStepper label="Cantidad a devolver" max={admiteFraccion(detalle.id) ? disponible(detalle.id) : Math.floor(disponible(detalle.id))} fractional={admiteFraccion(detalle.id)} value={seleccion[detalle.id]?.cantidad ?? ''} onChange={cantidad => setSeleccion(s => ({ ...s, [detalle.id]: { cantidad, reingresaStock: s[detalle.id]?.reingresaStock ?? true } }))} /></div>
-              <Button size="sm" variant="secondary" onClick={() => setSeleccion(s => ({ ...s, [detalle.id]: { cantidad: String(disponible(detalle.id)), reingresaStock: s[detalle.id]?.reingresaStock ?? true } }))}>Todo</Button>
-            </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={seleccion[detalle.id]?.reingresaStock ?? true} onChange={e => setSeleccion(s => ({ ...s, [detalle.id]: { cantidad: s[detalle.id]?.cantidad ?? '', reingresaStock: e.target.checked } }))} />Volver a poner a la venta</label>
-            </fieldset>
-          </div>)}
-          <label className="block text-sm">Motivo<select className={entrada} value={motivo} onChange={e => setMotivo(e.target.value as SolicitudDevolucionEfectivo['motivo'])}>
-            <option value="CAMBIO_PRODUCTO">Cambio de producto</option><option value="FALLA_ROTURA">Falla o rotura</option><option value="VENCIDO">Vencido</option><option value="ERROR_COBRO">Error de cobro</option><option value="OTRO">Otro motivo</option>
-          </select></label>
-          <details><summary className="cursor-pointer text-sm">Agregar observaciones</summary><label className="block text-sm">Observaciones<textarea className={entrada} maxLength={1000} value={notas} onChange={e => setNotas(e.target.value)} /></label></details>
+          <div className="max-h-[38vh] overflow-y-auto space-y-2 pr-0.5">
+            {venta?.detalles.filter(d => !d.es_devolucion_envase).map(detalle => <div key={detalle.id} className="adaptive-modal-card rounded-xl border border-gray-300 dark:border-gray-600 space-y-1.5">
+              <p className="text-xs sm:text-sm font-semibold">{detalle.producto?.descripcion || 'Artículo del ticket'} · {Number(detalle.cantidad)} vendidos · {historial ? requiereConciliacion(detalle.id) ? 'saldo pendiente de conciliación' : `${disponible(detalle.id)} disponibles para devolver` : 'disponibilidad pendiente de verificar'}</p>
+              {requiereConciliacion(detalle.id) && <p role="alert" className="rounded-lg border border-amber-500 p-2 text-xs text-amber-800 dark:text-amber-200">Las devoluciones anteriores dejaron un saldo fraccionado de {disponible(detalle.id).toLocaleString('es-AR', { maximumFractionDigits: 3 })} unidades. Requiere conciliación: no se puede devolver como una unidad ni redondearlo. El Dueño debe conciliar esta línea antes de continuar.</p>}
+              <fieldset disabled={requiereConciliacion(detalle.id)} className="space-y-1.5 disabled:opacity-60">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div className="w-full sm:max-w-[230px]"><QuantityStepper compact label="Cantidad a devolver" max={admiteFraccion(detalle.id) ? disponible(detalle.id) : Math.floor(disponible(detalle.id))} fractional={admiteFraccion(detalle.id)} value={seleccion[detalle.id]?.cantidad ?? ''} onChange={cantidad => setSeleccion(s => ({ ...s, [detalle.id]: { cantidad, reingresaStock: s[detalle.id]?.reingresaStock ?? true } }))} /></div>
+                <div className="flex items-center gap-3">
+                  <Button size="sm" variant="secondary" onClick={() => setSeleccion(s => ({ ...s, [detalle.id]: { cantidad: String(disponible(detalle.id)), reingresaStock: s[detalle.id]?.reingresaStock ?? true } }))}>Todo</Button>
+                  <label className="flex items-center gap-1.5 text-xs sm:text-sm"><input type="checkbox" checked={seleccion[detalle.id]?.reingresaStock ?? true} onChange={e => setSeleccion(s => ({ ...s, [detalle.id]: { cantidad: s[detalle.id]?.cantidad ?? '', reingresaStock: e.target.checked } }))} />Volver a poner a la venta</label>
+                </div>
+              </div>
+              </fieldset>
+            </div>)}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-start">
+            <label className="block text-xs font-semibold">Motivo<select className={`mt-1 ${entrada}`} value={motivo} onChange={e => setMotivo(e.target.value as SolicitudDevolucionEfectivo['motivo'])}>
+              <option value="CAMBIO_PRODUCTO">Cambio de producto</option><option value="FALLA_ROTURA">Falla o rotura</option><option value="VENCIDO">Vencido</option><option value="ERROR_COBRO">Error de cobro</option><option value="OTRO">Otro motivo</option>
+            </select></label>
+            <details className="pt-1"><summary className="cursor-pointer text-xs font-medium text-gray-600 dark:text-gray-300">Agregar observaciones</summary><label className="mt-1 block text-xs">Observaciones<textarea rows={2} className={`mt-1 ${entrada}`} maxLength={1000} value={notas} onChange={e => setNotas(e.target.value)} /></label></details>
+          </div>
           <Button fullWidth disabled={!valida || excluida} onClick={() => void confirmar()}>Confirmar devolución</Button>
         </fieldset>
-        {intentado && !ocupado && <p className="text-sm">Si no se confirmó, cerrá y recuperá la operación original desde el panel del POS antes de intentar otra devolución.</p>}
+        {intentado && !ocupado && <p className="text-xs sm:text-sm">Si no se confirmó, cerrá y recuperá la operación original desde el panel del POS antes de intentar otra devolución.</p>}
       </>}
-      <Button fullWidth variant="ghost" disabled={ocupado} onClick={onClose}>Cerrar</Button>
+      <Button fullWidth size="sm" variant="ghost" disabled={ocupado} onClick={onClose}>Cerrar</Button>
     </div>
   </Modal>
 }
