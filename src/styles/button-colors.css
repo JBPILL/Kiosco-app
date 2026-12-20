@@ -473,8 +473,8 @@
 :root .envases-recepcion [aria-label="Tipos de envase"] button {
   min-width: 0;
   max-width: none;
-  padding: .75rem;
-  border-radius: .875rem;
+  padding: .45rem .65rem;
+  border-radius: .75rem;
   background: #eee8dc;
   color: #3f3528;
 }
@@ -492,8 +492,8 @@
 }
 :root .envases-recepcion [aria-label="Tipos de envase"] button .envase-price {
   color: #171717;
-  margin-top: .25rem;
-  font-size: 1.125rem;
+  margin-top: .125rem;
+  font-size: .95rem;
 }
 :root.dark .envases-recepcion [aria-label="Tipos de envase"] button .envase-price {
   color: #d9e7f4;
@@ -510,5 +510,5 @@
 }
 :root .envases-recepcion button[data-variant="primary"],
 :root .envases-recepcion button[data-variant="success"] {
-  min-height: 3.25rem;
+  min-height: 2.625rem;
 }
