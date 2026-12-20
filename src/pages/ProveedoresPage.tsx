@@ -1998,9 +1998,9 @@ export function ProveedoresPage() {
             ? 'Actualizá datos de contacto, días de visita y datos bancarios del distribuidor.'
             : 'Registrá tu distribuidor o preventista para enviar pedidos por WhatsApp y llevar su cuenta corriente.'
         }
-        size="xl"
+        size="2xl"
         adaptive
-        maxWidthRem={60}
+        maxWidthRem={68}
         footer={
           <div className="flex flex-col sm:flex-row gap-2 w-full">
             <Button
@@ -2008,7 +2008,7 @@ export function ProveedoresPage() {
               variant="secondary"
               disabled={guardandoProveedor}
               onClick={cerrarModalProveedor}
-              className="order-2 sm:order-1 sm:w-1/3 py-2 text-sm font-semibold"
+              className="order-2 sm:order-1 sm:w-1/3"
             >
               Cancelar
             </Button>
@@ -2017,7 +2017,7 @@ export function ProveedoresPage() {
               form="form-proveedor"
               variant="primary"
               loading={guardandoProveedor}
-              className="order-1 sm:order-2 sm:w-2/3 py-2 text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+              className="order-1 sm:order-2 sm:w-2/3"
             >
               {proveedorEditando ? 'Guardar Cambios' : 'Registrar Proveedor'}
             </Button>
@@ -2025,123 +2025,93 @@ export function ProveedoresPage() {
         }
       >
         <form id="form-proveedor" onSubmit={handleGuardarProveedor} className="grid grid-cols-1 md:grid-cols-2 adaptive-modal-grid items-start">
-          {/* Bloque 1: Datos de la Empresa y Contacto */}
+          {/* Bloque 1: Datos de la Empresa y Contacto (grilla 2×2 horizontal) */}
           <div className="adaptive-modal-card adaptive-modal-stack bg-gray-50/60 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700 min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               1. Datos de la Empresa y Contacto
             </p>
-            <div className="adaptive-modal-stack">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <Input
-                  label="Nombre de la empresa o proveedor *"
-                  placeholder="Ej: Distribuidora Norte, Arcor, Quilmes..."
+                  label="Nombre del proveedor *"
+                  placeholder="Ej: Distribuidora Norte, Quilmes..."
                   value={formNombre}
                   onChange={(e) => setFormNombre(e.target.value)}
                   required
                   autoFocus
                 />
-                <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
-                  Nombre comercial con el que identificás a la distribuidora o mayorista.
-                </span>
               </div>
-
               <div>
                 <Input
-                  label="Persona de contacto / Preventista"
-                  placeholder="Ej: Marcelo Gómez (Vendedor)"
+                  label="Contacto / Preventista"
+                  placeholder="Ej: Marcelo Gómez"
                   value={formContacto}
                   onChange={(e) => setFormContacto(e.target.value)}
                 />
-                <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
-                  Nombre del vendedor o chofer que toma los pedidos en tu negocio.
-                </span>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <Input
-                    label="Teléfono / WhatsApp"
-                    placeholder="Ej: 11 2345-6789"
-                    value={formTelefono}
-                    onChange={(e) => setFormTelefono(e.target.value)}
-                  />
-                  <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
-                    Para enviar pedidos por WhatsApp.
-                  </span>
-                </div>
-                <div>
-                  <Input
-                    label="CUIT"
-                    placeholder="Ej: 30-12345678-9"
-                    value={formCuit}
-                    onChange={(e) => setFormCuit(e.target.value)}
-                  />
-                  {formCuit.trim().length > 0 ? (
-                    validarCUIT(formCuit.trim()) ? (
-                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 mt-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                        CUIT Válido (Módulo 11 Verificado)
-                      </span>
-                    ) : (
-                      <span className="text-[11px] text-red-600 dark:text-red-400 font-medium flex items-center gap-1 mt-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                        CUIT inválido: no coincide el dígito verificador oficial de AFIP
-                      </span>
-                    )
-                  ) : (
-                    <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
-                      Clave fiscal para conciliación.
+              <div>
+                <Input
+                  label="Teléfono / WhatsApp"
+                  placeholder="Ej: 11 2345-6789"
+                  value={formTelefono}
+                  onChange={(e) => setFormTelefono(e.target.value)}
+                />
+              </div>
+              <div>
+                <Input
+                  label="CUIT"
+                  placeholder="Ej: 30-12345678-9"
+                  value={formCuit}
+                  onChange={(e) => setFormCuit(e.target.value)}
+                />
+                {formCuit.trim().length > 0 && (
+                  validarCUIT(formCuit.trim()) ? (
+                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 mt-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                      CUIT Válido
                     </span>
-                  )}
-                </div>
+                  ) : (
+                    <span className="text-[11px] text-red-600 dark:text-red-400 font-medium flex items-center gap-1 mt-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                      CUIT inválido
+                    </span>
+                  )
+                )}
               </div>
             </div>
           </div>
 
-          {/* Bloque 2: Operatoria Comercial y Pagos */}
+          {/* Bloque 2: Operatoria Comercial y Pagos (grilla 2×2 horizontal) */}
           <div className="adaptive-modal-card adaptive-modal-stack bg-gray-50/60 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700 min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               2. Operatoria Comercial y Pagos
             </p>
-            <div className="adaptive-modal-stack">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <Input
-                    label="Días de visita habituales"
-                    placeholder="Ej: Martes y Viernes"
-                    value={formDiasVisita}
-                    onChange={(e) => setFormDiasVisita(e.target.value)}
-                  />
-                  <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
-                    Recordatorio para pedidos de reposición.
-                  </span>
-                </div>
-                <div>
-                  <Input
-                    label="Email comercial"
-                    type="email"
-                    placeholder="ventas@proveedor.com"
-                    value={formEmail}
-                    onChange={(e) => setFormEmail(e.target.value)}
-                  />
-                  <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
-                    Listas de precios y facturas digitales.
-                  </span>
-                </div>
-              </div>
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <Input
-                  label="CBU o Alias bancario para transferencias"
+                  label="Días de visita habituales"
+                  placeholder="Ej: Martes y Viernes"
+                  value={formDiasVisita}
+                  onChange={(e) => setFormDiasVisita(e.target.value)}
+                />
+              </div>
+              <div>
+                <Input
+                  label="Email comercial"
+                  type="email"
+                  placeholder="ventas@proveedor.com"
+                  value={formEmail}
+                  onChange={(e) => setFormEmail(e.target.value)}
+                />
+              </div>
+              <div>
+                <Input
+                  label="CBU o Alias bancario"
                   placeholder="Ej: distribuidora.norte.mp"
                   value={formCbuAlias}
                   onChange={(e) => setFormCbuAlias(e.target.value)}
                 />
-                <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
-                  Copiá y pegá su alias al abonar facturas pendientes.
-                </span>
               </div>
-
               <div>
                 <Input
                   label="Saldo pendiente inicial ($)"
@@ -2152,9 +2122,6 @@ export function ProveedoresPage() {
                   value={formSaldoInicial}
                   onChange={(e) => setFormSaldoInicial(e.target.value)}
                 />
-                <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
-                  Si mantenés deuda previa, indicala acá; si empezás de cero, dejá 0.
-                </span>
               </div>
             </div>
           </div>

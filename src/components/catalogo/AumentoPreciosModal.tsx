@@ -261,361 +261,323 @@ export function AumentoPreciosModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Aumento Masivo de Precios"
-      size="lg"
+      subtitle="Calculá y aplicá nuevos precios en lote por categoría, proveedor o catálogo completo."
+      size="2xl"
+      adaptive
+      maxWidthRem={70}
       footer={
-        <div className="flex justify-end gap-2.5 w-full">
-          <Button variant="secondary" onClick={onClose} disabled={procesando} className="text-xs sm:text-sm">
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleAplicar}
-            disabled={procesando || productosAfectados.length === 0}
-            className="text-xs sm:text-sm shadow-sm"
-          >
-            {procesando ? 'Actualizando...' : `Aplicar a ${productosAfectados.length} productos`}
-          </Button>
+        <div className="flex items-center justify-between gap-2.5 w-full">
+          <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+            Afectados: <strong className="text-indigo-700 dark:text-indigo-300 tabular-nums">{productosAfectados.length}</strong> prod.
+          </span>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={onClose} disabled={procesando}>
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleAplicar}
+              disabled={procesando || productosAfectados.length === 0}
+            >
+              {procesando ? 'Actualizando...' : `Aplicar a ${productosAfectados.length} productos`}
+            </Button>
+          </div>
         </div>
       }
     >
-      <div className="space-y-3.5">
-        {/* Cabecera informativa tipo Banner */}
-        <div className="p-3.5 bg-gradient-to-r from-indigo-50/90 via-indigo-50/50 to-purple-50/40 dark:from-indigo-950/40 dark:via-indigo-950/20 dark:to-purple-950/20 border border-indigo-100 dark:border-indigo-900/50 rounded-xl flex items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-              Ajuste masivo por inflación o costos
-            </span>
-            <p className="text-xs text-gray-600 dark:text-gray-300">
-              Calcula y aplica nuevos precios en lote conservando márgenes.
-            </p>
-          </div>
-          <div className="text-right flex-shrink-0 bg-white dark:bg-gray-800 px-3 py-1.5 rounded-lg border border-indigo-100 dark:border-indigo-900/60 shadow-2xs">
-            <span className="text-[10px] text-gray-400 dark:text-gray-400 block font-semibold uppercase">
-              Afectados
-            </span>
-            <span className="text-base font-black text-indigo-600 dark:text-indigo-400">
-              {productosAfectados.length}{' '}
-              <span className="text-xs font-normal text-gray-500 dark:text-gray-400">prod.</span>
-            </span>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-12 adaptive-modal-grid items-start">
+        {/* Columna izquierda: Criterio, Alcance, Porcentaje y Motivo */}
+        <div className="md:col-span-7 adaptive-modal-stack min-w-0">
+          {auditoriaMotivoPrecioActiva() && (
+            <input
+              aria-label="Motivo del cambio de precio"
+              placeholder="Motivo del cambio de precio (5 a 300 caracteres)"
+              maxLength={300}
+              value={motivoPrecio}
+              onChange={(e) => setMotivoPrecio(e.target.value)}
+              disabled={procesando}
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-xs sm:text-sm"
+            />
+          )}
 
-        {auditoriaMotivoPrecioActiva() && <input aria-label="Motivo del cambio de precio" placeholder="Motivo del cambio de precio" maxLength={300}
-          value={motivoPrecio} onChange={e => setMotivoPrecio(e.target.value)} disabled={procesando}
-          className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-transparent px-3.5 py-2.5 text-sm" />}
-        {/* Selector de Criterio: Categoría / Proveedor / Todo el Catálogo */}
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-            Criterio de Aplicación
-          </label>
-          <div className="grid grid-cols-3 gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl border border-gray-300 dark:border-gray-700 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setCriterioFiltro('CATEGORIA')}
-              className={`py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
-                criterioFiltro === 'CATEGORIA'
-                  ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
-              }`}
-            >
-              Por Categoría
-            </button>
-            <button
-              type="button"
-              onClick={() => setCriterioFiltro('PROVEEDOR')}
-              className={`py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
-                criterioFiltro === 'PROVEEDOR'
-                  ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
-              }`}
-            >
-              Por Proveedor
-            </button>
-            <button
-              type="button"
-              onClick={() => setCriterioFiltro('TODOS')}
-              className={`py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
-                criterioFiltro === 'TODOS'
-                  ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
-              }`}
-            >
-              Todo el Catálogo
-            </button>
-          </div>
-        </div>
-
-        {/* Selectores de Alcance: Categoría / Proveedor y Tipo de Precio */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {/* Objetivo según criterio */}
-          <div>
-            {criterioFiltro === 'CATEGORIA' ? (
-              <>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                  Categoría a incrementar
-                </label>
-                <div className="relative">
-                  <select
-                    value={categoriaId}
-                    onChange={(e) => setCategoriaId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all font-medium appearance-none cursor-pointer pr-9"
-                  >
-                    <option value="TODAS">Todas las categorías ({productos.length})</option>
-                    {categorias.map((c) => {
-                      const cant = productos.filter((p) => p.categoria_id === c.id).length
-                      return (
-                        <option key={c.id} value={c.id}>
-                          {c.nombre} ({cant} prod.)
-                        </option>
-                      )
-                    })}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-400">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </div>
-                </div>
-              </>
-            ) : criterioFiltro === 'PROVEEDOR' ? (
-              <>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                  Proveedor a incrementar
-                </label>
-                <div className="relative">
-                  <select
-                    value={proveedorId}
-                    onChange={(e) => setProveedorId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all font-medium appearance-none cursor-pointer pr-9"
-                  >
-                    <option value="TODOS">Todos los proveedores</option>
-                    {proveedores.filter((p) => p.activo).map((prov) => {
-                      const cant = productos.filter((p) => p.proveedor_id === prov.id).length
-                      return (
-                        <option key={prov.id} value={prov.id}>
-                          {prov.nombre} ({cant} prod.)
-                        </option>
-                      )
-                    })}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-400">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                  Alcance
-                </label>
-                <div className="p-2.5 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs text-indigo-700 dark:text-indigo-300 font-medium">
-                  Se actualizará el catálogo completo ({productosAfectados.length} artículos activos)
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Tipo de precio */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-              Precios a modificar
-            </label>
-            <div className="relative">
-              <select
-                value={tipoPrecio}
-                onChange={(e) => setTipoPrecio(e.target.value as 'VENTA' | 'COSTO_Y_VENTA')}
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all font-medium appearance-none cursor-pointer pr-9"
-              >
-                <option value="VENTA">Solo Precio de Venta al Público</option>
-                <option value="COSTO_Y_VENTA">Precio de Venta y Costo (ambos)</option>
-              </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-400">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Sección de Porcentaje Unificada e Interactiva con soporte para decimales */}
-        <div className="space-y-2.5 p-4 rounded-xl border border-gray-200 dark:border-gray-700/80 bg-white dark:bg-gray-800/60 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-              Porcentaje de aumento
-            </label>
-            <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-              +{porcentaje > 0 ? porcentaje.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : 0}%
-            </span>
-          </div>
-
-          {/* Selector de Chips Rápidos */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {porcentajesRapidos.map((pct) => {
-              const activo = porcentaje === pct
-              return (
+          {/* Criterio + Alcance en una sola tarjeta horizontal */}
+          <div className="adaptive-modal-card adaptive-modal-stack rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/40">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Criterio de Aplicación
+              </label>
+              <div className="grid grid-cols-3 gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl border border-gray-300 dark:border-gray-700 text-xs font-bold">
                 <button
-                  key={pct}
                   type="button"
-                  onClick={() => {
-                    setPorcentaje(pct)
-                    setPorcentajeInput(pct.toString())
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${
-                    activo
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-gray-100 dark:bg-gray-700/70 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-600'
+                  onClick={() => setCriterioFiltro('CATEGORIA')}
+                  className={`py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
+                    criterioFiltro === 'CATEGORIA'
+                      ? 'bg-indigo-50/95 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-700 shadow-2xs'
+                      : 'border border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
                   }`}
                 >
-                  +{pct}%
+                  Por Categoría
                 </button>
-              )
-            })}
-          </div>
-
-          {/* Stepper numérico preciso con botón +/- y soporte de decimales con coma */}
-          <div className="flex items-center gap-3 pt-1">
-            <div className="flex items-center border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden bg-gray-50 dark:bg-gray-900/60">
-              <button
-                type="button"
-                onClick={() => {
-                  const nuevo = Math.max(0.1, Math.round((porcentaje - 1) * 10) / 10)
-                  setPorcentaje(nuevo)
-                  setPorcentajeInput(nuevo.toString().replace('.', ','))
-                }}
-                className="w-9 h-9 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 active:scale-90 transition-all font-bold text-lg cursor-pointer"
-              >
-                −
-              </button>
-              <div className="relative flex items-center justify-center px-2">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={porcentajeInput}
-                  onChange={handlePorcentajeChange}
-                  onBlur={handlePorcentajeBlur}
-                  placeholder="0"
-                  className="w-20 text-center text-base font-black text-indigo-600 dark:text-indigo-400 bg-transparent focus:outline-hidden py-1"
-                />
-                <span className="text-xs font-bold text-gray-400 -ml-1">%</span>
+                <button
+                  type="button"
+                  onClick={() => setCriterioFiltro('PROVEEDOR')}
+                  className={`py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
+                    criterioFiltro === 'PROVEEDOR'
+                      ? 'bg-indigo-50/95 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-700 shadow-2xs'
+                      : 'border border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+                  }`}
+                >
+                  Por Proveedor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCriterioFiltro('TODOS')}
+                  className={`py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
+                    criterioFiltro === 'TODOS'
+                      ? 'bg-indigo-50/95 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-700 shadow-2xs'
+                      : 'border border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+                  }`}
+                >
+                  Todo el Catálogo
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const nuevo = Math.min(500, Math.round((porcentaje + 1) * 10) / 10)
-                  setPorcentaje(nuevo)
-                  setPorcentajeInput(nuevo.toString().replace('.', ','))
-                }}
-                className="w-9 h-9 flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 active:scale-90 transition-all font-bold text-lg cursor-pointer"
-              >
-                +
-              </button>
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 leading-tight">
-              Podés ingresar valores con coma (ej: 1,5%) o usar los atajos de un clic.
-            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                {criterioFiltro === 'CATEGORIA' ? (
+                  <>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Categoría a incrementar
+                    </label>
+                    <select
+                      value={categoriaId}
+                      onChange={(e) => setCategoriaId(e.target.value)}
+                      className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-indigo-500 font-medium cursor-pointer"
+                    >
+                      <option value="TODAS">Todas las categorías ({productos.length})</option>
+                      {categorias.map((c) => {
+                        const cant = productos.filter((p) => p.categoria_id === c.id).length
+                        return (
+                          <option key={c.id} value={c.id}>
+                            {c.nombre} ({cant} prod.)
+                          </option>
+                        )
+                      })}
+                    </select>
+                  </>
+                ) : criterioFiltro === 'PROVEEDOR' ? (
+                  <>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Proveedor a incrementar
+                    </label>
+                    <select
+                      value={proveedorId}
+                      onChange={(e) => setProveedorId(e.target.value)}
+                      className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-indigo-500 font-medium cursor-pointer"
+                    >
+                      <option value="TODOS">Todos los proveedores</option>
+                      {proveedores.filter((p) => p.activo).map((prov) => {
+                        const cant = productos.filter((p) => p.proveedor_id === prov.id).length
+                        return (
+                          <option key={prov.id} value={prov.id}>
+                            {prov.nombre} ({cant} prod.)
+                          </option>
+                        )
+                      })}
+                    </select>
+                  </>
+                ) : (
+                  <>
+                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                      Alcance
+                    </label>
+                    <div className="px-3 py-2 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs text-indigo-800 dark:text-indigo-300 font-medium">
+                      Catálogo completo ({productosAfectados.length} activos)
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                  Precios a modificar
+                </label>
+                <select
+                  value={tipoPrecio}
+                  onChange={(e) => setTipoPrecio(e.target.value as 'VENTA' | 'COSTO_Y_VENTA')}
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-indigo-500 font-medium cursor-pointer"
+                >
+                  <option value="VENTA">Solo Precio de Venta al Público</option>
+                  <option value="COSTO_Y_VENTA">Precio de Venta y Costo (ambos)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Porcentaje + Regla de redondeo compactos */}
+          <div className="adaptive-modal-card adaptive-modal-stack rounded-xl border border-gray-200 dark:border-gray-700/80 bg-white dark:bg-gray-800/60 shadow-2xs">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                Porcentaje de aumento
+              </label>
+              <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300 tabular-nums">
+                +{porcentaje > 0 ? porcentaje.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : 0}%
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {porcentajesRapidos.map((pct) => {
+                const activo = porcentaje === pct
+                return (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => {
+                      setPorcentaje(pct)
+                      setPorcentajeInput(pct.toString())
+                    }}
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95 cursor-pointer border tabular-nums ${
+                      activo
+                        ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/55 text-indigo-800 dark:text-indigo-200 shadow-2xs'
+                        : 'border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/60 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                    }`}
+                  >
+                    +{pct}%
+                  </button>
+                )
+              })}
+
+              <div className="flex items-center border border-gray-300 dark:border-gray-600 rounded-xl overflow-hidden bg-gray-50 dark:bg-gray-900/60 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nuevo = Math.max(0.1, Math.round((porcentaje - 1) * 10) / 10)
+                    setPorcentaje(nuevo)
+                    setPorcentajeInput(nuevo.toString().replace('.', ','))
+                  }}
+                  className="w-8 h-8 flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 font-bold text-base cursor-pointer"
+                >
+                  −
+                </button>
+                <div className="flex items-center justify-center px-1.5">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={porcentajeInput}
+                    onChange={handlePorcentajeChange}
+                    onBlur={handlePorcentajeBlur}
+                    placeholder="0"
+                    className="adaptive-keep-padding w-14 text-center text-sm font-black text-indigo-700 dark:text-indigo-300 bg-transparent focus:outline-hidden py-0.5 tabular-nums"
+                  />
+                  <span className="text-xs font-bold text-gray-400">%</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nuevo = Math.min(500, Math.round((porcentaje + 1) * 10) / 10)
+                    setPorcentaje(nuevo)
+                    setPorcentajeInput(nuevo.toString().replace('.', ','))
+                  }}
+                  className="w-8 h-8 flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 font-bold text-base cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
+                Regla de redondeo de precios
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRedondeo('100')}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    redondeo === '100'
+                      ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/85 dark:bg-indigo-950/45 text-indigo-950 dark:text-indigo-100 shadow-2xs'
+                      : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold">Múltiplos $100</span>
+                    <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                      Sugerido
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-gray-500 dark:text-gray-400 block mt-0.5 tabular-nums">
+                    $1.420 → <strong>$1.400</strong>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRedondeo('50')}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    redondeo === '50'
+                      ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/85 dark:bg-indigo-950/45 text-indigo-950 dark:text-indigo-100 shadow-2xs'
+                      : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                  }`}
+                >
+                  <span className="text-xs font-bold block">Múltiplos $50</span>
+                  <span className="text-[10px] text-gray-500 dark:text-gray-400 block mt-0.5 tabular-nums">
+                    $1.420 → <strong>$1.450</strong>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRedondeo('NINGUNO')}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    redondeo === 'NINGUNO'
+                      ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/85 dark:bg-indigo-950/45 text-indigo-950 dark:text-indigo-100 shadow-2xs'
+                      : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                  }`}
+                >
+                  <span className="text-xs font-bold block">Sin redondeo</span>
+                  <span className="text-[10px] text-gray-500 dark:text-gray-400 block mt-0.5">
+                    Valor exacto
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Regla de redondeo estilizada con tarjetas */}
-        <div className="space-y-2">
-          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-            Regla de redondeo de precios
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {/* Múltiplos de $100 */}
-            <button
-              type="button"
-              onClick={() => setRedondeo('100')}
-              className={`p-3 rounded-xl border text-left transition-all relative active:scale-98 ${
-                redondeo === '100'
-                  ? 'border-indigo-600 dark:border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-100 shadow-xs ring-1 ring-indigo-500/20'
-                  : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold">Múltiplos de $100</span>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                  Recomendado
-                </span>
-              </div>
-              <span className="text-[11px] text-gray-500 dark:text-gray-400 block">
-                Ej: $1.420 → <strong className="text-gray-800 dark:text-gray-200">$1.400</strong>
-              </span>
-            </button>
-
-            {/* Múltiplos de $50 */}
-            <button
-              type="button"
-              onClick={() => setRedondeo('50')}
-              className={`p-3 rounded-xl border text-left transition-all relative active:scale-98 ${
-                redondeo === '50'
-                  ? 'border-indigo-600 dark:border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-100 shadow-xs ring-1 ring-indigo-500/20'
-                  : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold">Múltiplos de $50</span>
-              </div>
-              <span className="text-[11px] text-gray-500 dark:text-gray-400 block">
-                Ej: $1.420 → <strong className="text-gray-800 dark:text-gray-200">$1.450</strong>
-              </span>
-            </button>
-
-            {/* Sin redondeo */}
-            <button
-              type="button"
-              onClick={() => setRedondeo('NINGUNO')}
-              className={`p-3 rounded-xl border text-left transition-all relative active:scale-98 ${
-                redondeo === 'NINGUNO'
-                  ? 'border-indigo-600 dark:border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-100 shadow-xs ring-1 ring-indigo-500/20'
-                  : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold">Sin redondeo</span>
-              </div>
-              <span className="text-[11px] text-gray-500 dark:text-gray-400 block">
-                Valor matemático exacto
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Vista previa con estilo nativo limpio en modo claro y oscuro */}
-        <div className="rounded-xl border border-gray-300 dark:border-gray-700/80 bg-gray-50/80 dark:bg-gray-900 p-3.5 space-y-2.5">
+        {/* Columna derecha: Vista previa en vivo al lado de los controles */}
+        <div className="md:col-span-5 adaptive-modal-card adaptive-modal-stack rounded-xl border border-gray-300 dark:border-gray-700/80 bg-gray-50/80 dark:bg-gray-900 min-w-0">
           <div className="flex justify-between items-center text-xs">
             <span className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
               <span>Vista previa</span>
               <span className="text-[11px] font-normal text-gray-500 dark:text-gray-400">
-                ({productosAfectados.length} productos afectados)
+                ({productosAfectados.length} afectados)
               </span>
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 font-black text-xs">
+            <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 font-black text-xs tabular-nums">
               +{porcentaje > 0 ? porcentaje.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : 0}%
             </span>
           </div>
 
           {vistaPrevia.length === 0 ? (
-            <p className="text-xs text-gray-500 py-3 text-center">No hay productos seleccionados.</p>
+            <p className="text-xs text-gray-500 py-6 text-center">No hay productos seleccionados.</p>
           ) : (
             <div className="space-y-1.5 text-xs">
               {vistaPrevia.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between px-3 py-2 bg-white dark:bg-gray-800 rounded-lg border border-gray-200/70 dark:border-gray-700/70 shadow-2xs"
+                  className="flex items-center justify-between gap-2 px-2.5 py-2 bg-white dark:bg-gray-800 rounded-lg border border-gray-200/80 dark:border-gray-700/70 shadow-2xs"
                 >
-                  <span className="font-semibold text-gray-800 dark:text-gray-200 truncate max-w-[180px] sm:max-w-[260px]">
+                  <span className="font-semibold text-gray-800 dark:text-gray-200 truncate">
                     {item.descripcion}
                   </span>
-                  <div className="flex items-center gap-2 tabular-nums flex-shrink-0">
-                    <span className="text-gray-400 dark:text-gray-500 line-through text-xs">
+                  <div className="flex items-center gap-1.5 tabular-nums flex-shrink-0">
+                    <span className="text-gray-400 dark:text-gray-500 line-through text-[11px]">
                       {formatPrecio(item.ventaActual)}
                     </span>
                     <span className="text-gray-300 dark:text-gray-600">→</span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-black text-xs sm:text-sm">
+                    <span className="text-emerald-700 dark:text-emerald-400 font-black text-xs sm:text-sm">
                       {formatPrecio(item.ventaNueva)}
                     </span>
                   </div>
@@ -624,7 +586,7 @@ export function AumentoPreciosModal({
 
               {productosAfectados.length > 5 && (
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 text-center pt-1 italic">
-                  ... y {productosAfectados.length - 5} productos más se actualizarán con este mismo criterio.
+                  ... y {productosAfectados.length - 5} productos más se actualizarán con este criterio.
                 </p>
               )}
             </div>

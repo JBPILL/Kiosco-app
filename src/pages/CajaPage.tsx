@@ -1,7 +1,5 @@
 import { moduleTabsClassName, moduleTabClassName, moduleTabActiveClassName, moduleTabInactiveClassName } from '../components/ui/moduleTabStyles'
 import { IndicatorCard } from '../components/ui/IndicatorCard'
-import { CobrosManualesRemotos } from '../components/pos/CobrosManualesRemotos'
-import { checkoutManualTransaccionalActivo } from '../lib/manualCheckoutCart'
 import { RefreshButton } from '../components/ui/RefreshButton'
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
@@ -470,13 +468,6 @@ export function CajaPage() {
           <RefreshButton refreshing={sincronizando || cargando} onClick={handleSincronizar} label="Actualizar caja" />
       </div>
 
-      {checkoutManualTransaccionalActivo() && usuario?.activo && usuario.rol === 'DUEÑO'
-        && kiosco?.id === usuario.kiosco_id && (
-          <details className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
-            <summary className="cursor-pointer text-sm font-semibold text-gray-700 dark:text-gray-200">Revisar cobros pendientes del servidor</summary>
-            <div className="mt-3"><CobrosManualesRemotos key={`${kiosco.id}/${usuario.id}`} kioscoId={kiosco.id} /></div>
-          </details>
-        )}
       {cargando ? (
         <div className="text-center py-12">
           <div className="animate-spin h-8 w-8 border-4 border-indigo-600 border-t-transparent rounded-full mx-auto" />
@@ -822,15 +813,18 @@ export function CajaPage() {
         isOpen={modalArqueoOpen}
         onClose={() => setModalArqueoOpen(false)}
         title="Control y Cierre de Turno de Caja"
-        size="xl"
+        subtitle="Verificá el efectivo del cajón e ingresá el monto contado para cerrar el turno."
+        size="2xl"
+        adaptive
+        maxWidthRem={70}
         footer={
-          <div className="flex flex-col sm:flex-row gap-2.5 w-full">
+          <div className="flex flex-col sm:flex-row gap-2 w-full">
             <Button
               type="button"
               variant="secondary"
               disabled={cerrando}
               onClick={() => setModalArqueoOpen(false)}
-              className="order-2 sm:order-1 sm:w-1/3 py-2.5 text-sm font-semibold"
+              className="order-2 sm:order-1 sm:w-1/3"
             >
               Volver a la Caja
             </Button>
@@ -840,127 +834,157 @@ export function CajaPage() {
               loading={cerrando}
               disabled={efectivoContado === '' || parseFloat(efectivoContado) < 0}
               onClick={handleConfirmarCierre}
-              className="order-1 sm:order-2 sm:w-2/3 py-2.5 text-sm font-bold bg-red-600 hover:bg-red-700 text-white shadow-sm"
+              className="order-1 sm:order-2 sm:w-2/3"
             >
               {modoCiegoEfectivo ? 'Finalizar y Cerrar Turno' : 'Confirmar Cierre de Caja'}
             </Button>
           </div>
         }
       >
-        <div className="space-y-4">
-          {/* Selector de modo si es Dueño o si no se exige arqueo ciego obligatorio */}
-          {(esDueno || !arqueoCiegoObligatorio) && (
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
-              <button
-                type="button"
-                onClick={() => setModoCiego(false)}
-                className={`py-2 px-3 text-xs sm:text-sm font-semibold rounded-lg transition-all cursor-pointer text-center ${
-                  !modoCiegoEfectivo
-                    ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-xs border border-gray-200 dark:border-gray-600'
-                    : 'border border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-                }`}
-              >
-                Arqueo Guiado
-              </button>
-              <button
-                type="button"
-                onClick={() => setModoCiego(true)}
-                className={`py-2 px-3 text-xs sm:text-sm font-semibold rounded-lg transition-all cursor-pointer text-center ${
-                  modoCiegoEfectivo
-                    ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-xs border border-gray-200 dark:border-gray-600'
-                    : 'border border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-                }`}
-              >
-                Arqueo Ciego
-              </button>
-            </div>
-          )}
+        <div className="grid grid-cols-1 md:grid-cols-12 adaptive-modal-grid items-start">
+          {/* Columna izquierda: Modo + Resumen esperado + Conciliación */}
+          <div className="md:col-span-5 adaptive-modal-stack min-w-0">
+            {(esDueno || !arqueoCiegoObligatorio) && (
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+                <button
+                  type="button"
+                  onClick={() => setModoCiego(false)}
+                  className={`py-1.5 px-3 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
+                    !modoCiegoEfectivo
+                      ? 'bg-indigo-50/90 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 shadow-2xs border border-indigo-300 dark:border-indigo-700'
+                      : 'border border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                  }`}
+                >
+                  Arqueo Guiado
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModoCiego(true)}
+                  className={`py-1.5 px-3 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
+                    modoCiegoEfectivo
+                      ? 'bg-indigo-50/90 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 shadow-2xs border border-indigo-300 dark:border-indigo-700'
+                      : 'border border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                  }`}
+                >
+                  Arqueo Ciego
+                </button>
+              </div>
+            )}
 
-          {modoCiegoEfectivo ? (
-            /* Banner explicativo de Arqueo Ciego */
-            <div className="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 text-amber-950 dark:text-amber-200 flex flex-col sm:flex-row items-start gap-3">
-              <span className="font-bold uppercase text-[10px] tracking-wider px-2 py-0.5 rounded border border-amber-400 dark:border-amber-600 bg-amber-100 dark:bg-amber-900/60 shrink-0">
-                Auditoría Ciega
-              </span>
-              <div className="text-xs sm:text-sm">
-                <p className="font-bold text-sm mb-0.5">Control de Cierre de Caja</p>
-                <p className="opacity-90 leading-relaxed">
-                  Por seguridad y orden del comercio, contá todo el dinero en el cajón e ingresá el valor exacto. El monto quedará guardado para la revisión administrativa del Dueño.
+            {modoCiegoEfectivo ? (
+              <div className="adaptive-modal-card rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 text-amber-950 dark:text-amber-200 space-y-1.5">
+                <span className="inline-block font-bold uppercase text-[10px] tracking-wider px-2 py-0.5 rounded border border-amber-400 dark:border-amber-600 bg-amber-100 dark:bg-amber-900/60">
+                  Auditoría Ciega
+                </span>
+                <p className="font-bold text-xs sm:text-sm">Control de Cierre de Caja</p>
+                <p className="text-xs opacity-90 leading-relaxed">
+                  Contá todo el dinero en el cajón e ingresá el valor exacto. Quedará registrado para revisión del Dueño.
                 </p>
               </div>
-            </div>
-          ) : (
-            /* Resumen guiado con tarjetas claras de dinero */
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl">
-                  <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">Fondo inicial:</span>
-                  <span className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                    {formatPrecio(sesionActiva?.monto_inicial || 0)}
-                  </span>
+            ) : (
+              <div className="adaptive-modal-stack">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="p-2.5 bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl">
+                    <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">Fondo inicial:</span>
+                    <span className="text-sm font-bold text-gray-900 dark:text-gray-100 tabular-nums">
+                      {formatPrecio(sesionActiva?.monto_inicial || 0)}
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl">
+                    <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">(+) Ventas efectivo:</span>
+                    <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      +{formatPrecio(resumenActivo?.total_efectivo || 0)}
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl">
+                    <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">(+) Ingresos extra:</span>
+                    <span className="text-sm font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                      +{(resumenActivo?.total_ingresos_extra || 0) > 0 ? formatPrecio(resumenActivo?.total_ingresos_extra || 0) : '$0'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl">
+                    <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">(-) Gastos / Salidas:</span>
+                    <span className="text-sm font-bold text-red-600 dark:text-red-400 tabular-nums">
+                      -{(resumenActivo?.total_egresos || 0) > 0 ? formatPrecio(resumenActivo?.total_egresos || 0) : '$0'}
+                    </span>
+                  </div>
                 </div>
-                <div className="p-3 bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl">
-                  <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">(+) Ventas efectivo:</span>
-                  <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
-                    +{formatPrecio(resumenActivo?.total_efectivo || 0)}
-                  </span>
-                </div>
-                <div className="p-3 bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl">
-                  <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">(+) Ingresos extra:</span>
-                  <span className="text-sm font-bold text-blue-600 dark:text-blue-400">
-                    +{(resumenActivo?.total_ingresos_extra || 0) > 0 ? formatPrecio(resumenActivo?.total_ingresos_extra || 0) : '$0'}
-                  </span>
-                </div>
-                <div className="p-3 bg-white dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl">
-                  <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400 block">(-) Gastos / Salidas:</span>
-                  <span className="text-sm font-bold text-red-600 dark:text-red-400">
-                    -{(resumenActivo?.total_egresos || 0) > 0 ? formatPrecio(resumenActivo?.total_egresos || 0) : '$0'}
+
+                <div className="p-3 bg-gray-50 dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700 rounded-xl flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 block">
+                      Total esperado en cajón
+                    </span>
+                    <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
+                      Inicio + Efectivo + Entradas - Salidas
+                    </span>
+                  </div>
+                  <span className="text-xl font-black text-gray-900 dark:text-gray-100 tabular-nums">
+                    {formatPrecio(efectivoEsperado)}
                   </span>
                 </div>
               </div>
+            )}
 
-              {/* Total esperado destacado */}
-              <div className="p-3.5 bg-gray-50 dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700 rounded-xl flex items-center justify-between">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 block">
-                    Total esperado en cajón:
-                  </span>
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                    (Fondo inicial + Efectivo cobrado + Entradas extra - Salidas / Devoluciones)
-                  </span>
+            {!modoCiegoEfectivo && efectivoContado !== '' && (
+              <div
+                className={`p-3 rounded-xl text-center border transition-all ${
+                  diferenciaArqueo === 0
+                    ? 'bg-emerald-50/80 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-300'
+                    : diferenciaArqueo > 0
+                    ? 'bg-blue-50/80 dark:bg-blue-950/20 border-blue-300 dark:border-blue-800/60 text-blue-900 dark:text-blue-300'
+                    : 'bg-red-50/80 dark:bg-red-950/20 border-red-300 dark:border-red-800/60 text-red-900 dark:text-red-300'
+                }`}
+              >
+                <div className="inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/80 dark:bg-black/20 border border-current">
+                  {diferenciaArqueo === 0
+                    ? 'Caja Exacta (Sin Diferencias)'
+                    : diferenciaArqueo > 0
+                    ? 'Sobrante de Caja'
+                    : 'Faltante de Caja'}
                 </div>
-                <span className="text-xl sm:text-2xl font-black text-gray-900 dark:text-gray-100">
-                  {formatPrecio(efectivoEsperado)}
-                </span>
+                <p className="text-2xl font-black mt-1 tabular-nums">
+                  {diferenciaArqueo === 0
+                    ? '$0'
+                    : diferenciaArqueo > 0
+                    ? `+${formatPrecio(diferenciaArqueo)}`
+                    : formatPrecio(diferenciaArqueo)}
+                </p>
+                <p className="adaptive-modal-help text-xs font-medium opacity-90">
+                  {diferenciaArqueo === 0
+                    ? 'El dinero contado coincide con lo esperado.'
+                    : diferenciaArqueo > 0
+                    ? 'Hay más dinero en el cajón de lo calculado.'
+                    : 'Hay menos dinero de lo esperado.'}
+                </p>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
-          {/* Bloque de Conteo Físico */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-gray-50/60 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          {/* Columna derecha: Conteo Físico + Calculadora de billetes */}
+          <div className="md:col-span-7 adaptive-modal-card adaptive-modal-stack rounded-2xl bg-gray-50/60 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="block text-sm font-bold text-gray-900 dark:text-gray-100">
+                <label className="block text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100">
                   ¿Cuánta plata en efectivo contaste en el cajón? *
                 </label>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Ingresá el total en mano o usá la calculadora para desglosar por billete.
+                <p className="adaptive-modal-help text-xs text-gray-500 dark:text-gray-400">
+                  Ingresá el total en mano o desglosá por billete.
                 </p>
               </div>
 
-              {/* Botón de toggle elegante */}
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setMostrarDesgloseBilletes(!mostrarDesgloseBilletes)}
-                className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-200 transition-colors cursor-pointer self-start sm:self-auto shadow-2xs"
               >
-                <span>{mostrarDesgloseBilletes ? 'Ocultar calculadora' : 'Contar billete por billete'}</span>
-              </button>
+                {mostrarDesgloseBilletes ? 'Ocultar calculadora' : 'Contar billete por billete'}
+              </Button>
             </div>
 
-            {/* Display prominente de monto con prefijo $ tipo panel bancario */}
-            <div className="relative flex items-center rounded-xl border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 focus-within:border-indigo-500 dark:focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all overflow-hidden">
-              <div className="px-4 py-3 bg-gray-50 dark:bg-gray-800/60 border-r border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 font-black text-2xl select-none flex items-center">
+            <div className="relative flex items-center rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 focus-within:border-indigo-500 dark:focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all overflow-hidden">
+              <div className="px-3.5 py-2 bg-gray-50 dark:bg-gray-800/60 border-r border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 font-black text-xl select-none flex items-center">
                 $
               </div>
               <input
@@ -972,64 +996,52 @@ export function CajaPage() {
                 onChange={(e) => setEfectivoContado(e.target.value)}
                 required
                 autoFocus
-                className="w-full px-4 py-3 bg-transparent text-gray-900 dark:text-gray-100 text-2xl sm:text-3xl font-black tracking-tight outline-none placeholder:text-gray-300 dark:placeholder:text-gray-600"
+                className="adaptive-keep-padding w-full px-3.5 py-2 bg-transparent text-gray-900 dark:text-gray-100 text-xl sm:text-2xl font-black tracking-tight outline-none placeholder:text-gray-300 dark:placeholder:text-gray-600 tabular-nums"
               />
             </div>
 
-            {/* Desglosador interactivo táctil de billetes */}
             {mostrarDesgloseBilletes && (
-              <div className="pt-3 border-t border-gray-200 dark:border-gray-700 space-y-3">
+              <div className="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
-                      Calculadora de Billetes y Monedas
-                    </h4>
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                      Indicá la cantidad de billetes que tenés de cada valor.
-                    </p>
-                  </div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                    Calculadora de Billetes
+                  </h4>
                   <button
                     type="button"
                     onClick={handleLimpiarBilletes}
-                    className="px-2.5 py-1 rounded-md border border-gray-300 dark:border-gray-600 text-xs font-medium text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:border-red-300 dark:hover:border-red-800 hover:bg-red-50/50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg border border-red-300 dark:border-red-800 bg-red-50/70 dark:bg-red-950/30 text-xs font-bold text-red-700 dark:text-red-300 hover:bg-red-100 transition-colors cursor-pointer"
                   >
                     Poner en cero
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
                   {DENOMINACIONES_BILLETES.map((den) => {
                     const cant = desgloseBilletes[den] || 0
                     return (
                       <div
                         key={den}
-                        className={`p-3.5 sm:p-4 rounded-xl border-2 transition-all flex items-center justify-between gap-3 ${
+                        className={`p-2 rounded-xl border transition-all flex items-center justify-between gap-1.5 ${
                           cant > 0
-                            ? 'bg-gray-50/90 dark:bg-gray-800 border-gray-400 dark:border-gray-500 shadow-2xs'
-                            : 'bg-white dark:bg-gray-800/60 border-2 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                            ? 'bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700 shadow-2xs'
+                            : 'bg-white dark:bg-gray-800/60 border-gray-200 dark:border-gray-700'
                         }`}
                       >
-                        {/* Denominación y conteo */}
-                        <div className="flex flex-col">
-                          <span className="text-base sm:text-lg font-black text-gray-900 dark:text-gray-100 tracking-tight">
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-xs sm:text-sm font-black text-gray-900 dark:text-gray-100 tabular-nums">
                             ${den.toLocaleString('es-AR')}
                           </span>
-                          <span
-                            className={`text-xs font-semibold ${
-                              cant > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'
-                            }`}
-                          >
-                            {cant > 0 ? `${cant} ${cant === 1 ? 'billete' : 'billetes'}` : '0 billetes'}
+                          <span className={`text-[10px] font-semibold ${cant > 0 ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-400'}`}>
+                            {cant} un.
                           </span>
                         </div>
 
-                        {/* Stepper amplio y cómodo */}
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => handleIncrementarBillete(den, -1)}
                             disabled={cant <= 0}
-                            className="w-9 h-9 rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-20 disabled:pointer-events-none text-gray-800 dark:text-gray-200 font-black text-lg flex items-center justify-center cursor-pointer transition-transform active:scale-95 shadow-2xs select-none"
+                            className="w-7 h-7 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 disabled:opacity-30 text-gray-800 dark:text-gray-200 font-black text-sm flex items-center justify-center cursor-pointer"
                             aria-label={`Restar billete de $${den}`}
                           >
                             -
@@ -1040,12 +1052,12 @@ export function CajaPage() {
                             placeholder="0"
                             value={cant || ''}
                             onChange={(e) => handleCambioBillete(den, parseInt(e.target.value) || 0)}
-                            className="w-16 text-center py-1.5 font-black text-base rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:border-indigo-500 outline-none shadow-2xs"
+                            className="adaptive-keep-padding w-11 text-center py-1 font-black text-xs rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 outline-none tabular-nums"
                           />
                           <button
                             type="button"
                             onClick={() => handleIncrementarBillete(den, 1)}
-                            className="w-9 h-9 rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-black text-lg flex items-center justify-center cursor-pointer transition-transform active:scale-95 shadow-2xs select-none"
+                            className="w-7 h-7 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 text-gray-800 dark:text-gray-200 font-black text-sm flex items-center justify-center cursor-pointer"
                             aria-label={`Sumar billete de $${den}`}
                           >
                             +
@@ -1056,62 +1068,17 @@ export function CajaPage() {
                   })}
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 rounded-xl bg-gray-100/90 dark:bg-gray-900/70 border border-gray-200 dark:border-gray-700 text-xs sm:text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-gray-600 dark:text-gray-400 font-medium">
-                      Billetes contados:
-                    </span>
-                    <span className="font-black text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-800 px-2.5 py-0.5 rounded-md border border-gray-300 dark:border-gray-600">
-                      {totalBilletesContados} un.
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-gray-600 dark:text-gray-400 font-medium">
-                      Total dinero:
-                    </span>
-                    <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400">
-                      {formatPrecio(contadoNum)}
-                    </span>
-                  </div>
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-gray-100/90 dark:bg-gray-900/70 border border-gray-200 dark:border-gray-700 text-xs">
+                  <span className="text-gray-600 dark:text-gray-400 font-medium">
+                    Billetes: <strong className="text-gray-900 dark:text-gray-100 tabular-nums">{totalBilletesContados} un.</strong>
+                  </span>
+                  <span className="font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    Total: {formatPrecio(contadoNum)}
+                  </span>
                 </div>
               </div>
             )}
           </div>
-
-          {/* Tarjeta de Conciliación de Diferencia (Visible en Arqueo Guiado) */}
-          {!modoCiegoEfectivo && efectivoContado !== '' && (
-            <div
-              className={`p-4 rounded-xl text-center border transition-all ${
-                diferenciaArqueo === 0
-                  ? 'bg-emerald-50/80 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-300'
-                  : diferenciaArqueo > 0
-                  ? 'bg-blue-50/80 dark:bg-blue-950/20 border-blue-300 dark:border-blue-800/60 text-blue-900 dark:text-blue-300'
-                  : 'bg-red-50/80 dark:bg-red-950/20 border-red-300 dark:border-red-800/60 text-red-900 dark:text-red-300'
-              }`}
-            >
-              <div className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold mb-1 uppercase tracking-wider bg-white/80 dark:bg-black/20 border border-current">
-                {diferenciaArqueo === 0
-                  ? 'Caja Exacta (Sin Diferencias)'
-                  : diferenciaArqueo > 0
-                  ? 'Sobrante de Caja'
-                  : 'Faltante de Caja'}
-              </div>
-              <p className="text-2xl sm:text-3xl font-black mt-1">
-                {diferenciaArqueo === 0
-                  ? '$0'
-                  : diferenciaArqueo > 0
-                  ? `+${formatPrecio(diferenciaArqueo)}`
-                  : formatPrecio(diferenciaArqueo)}
-              </p>
-              <p className="text-xs sm:text-sm font-medium mt-1 opacity-90 max-w-md mx-auto">
-                {diferenciaArqueo === 0
-                  ? 'El dinero contado coincide al centavo con lo esperado por el sistema.'
-                  : diferenciaArqueo > 0
-                  ? 'Tenés más dinero en el cajón de lo que calculó el sistema.'
-                  : 'Hay menos dinero en el cajón de lo esperado. Revisá si quedó algún gasto o comprobante sin registrar.'}
-              </p>
-            </div>
-          )}
         </div>
       </Modal>
 

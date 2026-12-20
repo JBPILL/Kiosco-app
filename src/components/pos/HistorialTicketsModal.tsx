@@ -217,26 +217,40 @@ export function HistorialTicketsModal({
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={onClose} title="Historial de Comprobantes y Tickets" size="xl">
-        <div className="space-y-4">
-
-          {/* Fila 1: Buscador amplio + Botón Actualizar destacado */}
-          <div className="flex items-center gap-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/30 p-3">
-            <div className="flex-1">
-              <SearchInput
-                placeholder="Buscar por N° ticket (ej: BACFC93B), cliente o artículo..."
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                onClear={() => setBusqueda('')}
-              />
-            </div>
-            <RefreshButton refreshing={cargando} onClick={cargarVentas} label="Actualizar comprobantes" />
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Historial de Comprobantes y Tickets"
+        subtitle="Consultá, reimprimí, facturá ante ARCA o iniciá devoluciones sobre comprobantes recientes."
+        size="3xl"
+        adaptive
+        maxWidthRem={74}
+        footer={
+          <div className="flex items-center justify-between gap-3 w-full text-xs text-gray-500 dark:text-gray-400">
+            <span>Mostrando hasta 50 comprobantes recientes ({ventasFiltradas.length} visibles)</span>
+            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+              Cerrar
+            </Button>
           </div>
+        }
+      >
+        <div className="adaptive-modal-stack">
+          {/* Barra superior compacta: Buscador + Filtros de pago + Refresco */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/30 p-2.5">
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <div className="flex-1 min-w-0">
+                <SearchInput
+                  placeholder="Buscar por N° ticket (ej: BACFC93B), cliente o artículo..."
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                  onClear={() => setBusqueda('')}
+                />
+              </div>
+              <RefreshButton refreshing={cargando} onClick={cargarVentas} label="Actualizar comprobantes" />
+            </div>
 
-          {/* Fila 2: Filtros de medio de pago y contador de comprobantes */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 pb-1 border-b border-gray-100 dark:border-gray-800">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-1">
+              <span className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mr-0.5">
                 Pago:
               </span>
               {MEDIOS_FILTRO.map((m) => (
@@ -245,30 +259,26 @@ export function HistorialTicketsModal({
                   type="button"
                   aria-pressed={filtroMedio === m.valor}
                   onClick={() => setFiltroMedio(m.valor)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
+                  className={`px-2.5 py-1 rounded-xl text-xs font-bold whitespace-nowrap transition-all border cursor-pointer ${
                     filtroMedio === m.valor
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/55 text-indigo-800 dark:text-indigo-200 shadow-2xs'
+                      : 'border-gray-200 dark:border-gray-700 bg-white/80 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
                   }`}
                 >
                   {m.label}
                 </button>
               ))}
             </div>
-
-            <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-              {ventasFiltradas.length} {ventasFiltradas.length === 1 ? 'comprobante' : 'comprobantes'}
-            </span>
           </div>
 
-          {/* Listado de comprobantes con tarjetas refinadas */}
+          {/* Listado en grilla horizontal de 2 columnas en desktop */}
           {cargando ? (
-            <div className="py-16 text-center text-gray-400">
+            <div className="py-14 text-center text-gray-400">
               <div className="animate-spin h-6 w-6 border-2 border-indigo-600 border-t-transparent rounded-full mx-auto mb-2" />
               <p className="text-xs">Cargando comprobantes...</p>
             </div>
           ) : ventasFiltradas.length === 0 ? (
-            <div className="py-14 text-center text-gray-400 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-dashed border-gray-200 dark:border-gray-700 space-y-1">
+            <div className="py-12 text-center text-gray-400 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-dashed border-gray-200 dark:border-gray-700 space-y-1">
               <p className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                 No se encontraron comprobantes
               </p>
@@ -279,7 +289,7 @@ export function HistorialTicketsModal({
               </p>
             </div>
           ) : (
-            <div className="space-y-3 max-h-[58vh] overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 max-h-[58vh] overflow-y-auto pr-1">
               {ventasFiltradas.map((v) => {
                 const esAnulada = v.estado === 'ANULADA'
                 const ticketCod = v.afip_nro_comprobante
@@ -299,55 +309,55 @@ export function HistorialTicketsModal({
                 return (
                   <div
                     key={v.id}
-                    className={`p-4 rounded-2xl border transition-all space-y-3 shadow-md dark:shadow-black/20 ${
+                    className={`p-3 rounded-2xl border transition-all flex flex-col justify-between gap-2.5 ${
                       esAnulada
                         ? 'border-red-200 dark:border-red-900/40 bg-red-50/20 dark:bg-red-950/15 opacity-75'
-                        : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800/90 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-xs'
+                        : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800/90 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-2xs'
                     }`}
                   >
-                    {/* Encabezado de la tarjeta: Ticket, Fecha, Medio de pago y Total */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 flex-wrap">
+                    <div className="space-y-2">
+                      {/* Encabezado de la tarjeta */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                          <span
+                            className={`font-mono font-bold text-xs px-2 py-0.5 rounded-md ${
+                              esAnulada
+                                ? 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 line-through'
+                                : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+                            }`}
+                          >
+                            {ticketCod}
+                          </span>
+
+                          <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+                            {formatFecha(v.fecha_hora)}
+                          </span>
+
+                          <span className="text-[10px] uppercase font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/60 px-2 py-0.5 rounded-md">
+                            {mediosStr}
+                          </span>
+
+                          {v.afip_cae && (
+                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-md">
+                              CAE: {v.afip_cae}
+                            </span>
+                          )}
+
+                          {esAnulada && (
+                            <span className="text-[10px] font-bold text-red-700 dark:text-red-400 bg-red-100 dark:bg-red-900/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                              Anulada
+                            </span>
+                          )}
+
+                          {v.usuario?.nombre && (
+                            <span className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                              · {v.usuario.nombre}
+                            </span>
+                          )}
+                        </div>
+
                         <span
-                          className={`font-mono font-bold text-xs px-2.5 py-1 rounded-md ${
-                            esAnulada
-                              ? 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 line-through'
-                              : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
-                          }`}
-                        >
-                          {ticketCod}
-                        </span>
-
-                        <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                          {formatFecha(v.fecha_hora)}
-                        </span>
-
-                        <span className="text-[10px] uppercase font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/60 px-2 py-0.5 rounded-md">
-                          {mediosStr}
-                        </span>
-
-                        {v.afip_cae && (
-                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-md">
-                            ARCA CAE: {v.afip_cae}
-                          </span>
-                        )}
-
-                        {esAnulada && (
-                          <span className="text-[10px] font-bold text-red-700 dark:text-red-400 bg-red-100 dark:bg-red-900/50 px-2 py-0.5 rounded-md uppercase tracking-wider">
-                            Anulada
-                          </span>
-                        )}
-
-                        {v.usuario?.nombre && (
-                          <span className="text-xs text-gray-500 dark:text-gray-400">
-                            · {v.usuario.nombre}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-left sm:text-right">
-                        <span
-                          className={`font-extrabold tabular-nums text-xl ${
+                          className={`font-extrabold tabular-nums text-lg shrink-0 ${
                             esAnulada
                               ? 'text-gray-400 dark:text-gray-500 line-through'
                               : 'text-gray-900 dark:text-gray-100'
@@ -356,47 +366,43 @@ export function HistorialTicketsModal({
                           {formatPrecio(v.total)}
                         </span>
                       </div>
-                    </div>
 
-                    {/* Detalle de productos vendidos */}
-                    <div className="p-2.5 rounded-lg bg-gray-50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-800 text-xs">
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-bold text-gray-700 dark:text-gray-300 flex-shrink-0">
-                          {cantArticulos} {cantArticulos === 1 ? 'artículo' : 'artículos'}:
-                        </span>
-                        <p className="text-gray-600 dark:text-gray-300 line-clamp-2">
-                          {itemsResumen || 'Sin detalle de productos'}
-                        </p>
+                      {/* Detalle de productos vendidos */}
+                      <div className="p-2 rounded-lg bg-gray-50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-800 text-xs">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="font-bold text-gray-700 dark:text-gray-300 flex-shrink-0">
+                            {cantArticulos} {cantArticulos === 1 ? 'artículo' : 'artículos'}:
+                          </span>
+                          <p className="text-gray-600 dark:text-gray-300 line-clamp-1">
+                            {itemsResumen || 'Sin detalle de productos'}
+                          </p>
+                        </div>
+                        {v.cliente && (
+                          <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                            Cliente vinculado: {v.cliente.nombre} {v.cliente.telefono ? `(${v.cliente.telefono})` : ''}
+                          </p>
+                        )}
                       </div>
-                      {v.cliente && (
-                        <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-1">
-                          Cliente vinculado: {v.cliente.nombre} {v.cliente.telefono ? `(${v.cliente.telefono})` : ''}
-                        </p>
-                      )}
                     </div>
 
-                    {/* Botones de acción inferiores */}
-                    <div className="space-y-3 pt-3 border-t border-gray-100 dark:border-gray-800">
-                      <div className="text-[11px] text-gray-400 break-words">
+                    {/* Botones de acción inferiores (estilo pastel limpio, sin iconitos) */}
+                    <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+                      <div className="text-[11px] text-gray-400 truncate">
                         {v.notas?.replace(/\[PROMOS:[\s\S]*?\]/g, '').trim()
                           ? <span className="italic">Nota: {v.notas.replace(/\[PROMOS:[\s\S]*?\]/g, '').trim()}</span>
                           : <span>Venta en mostrador</span>}
                       </div>
 
-                      <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2 [&>button]:min-h-10 [&>button]:justify-center [&>button]:text-center [&>button]:leading-tight">
-                        {/* Botón Facturar ARCA si no fue facturada aún y no está anulada */}
-                        {!esAnulada && puedeRevisarFiscal && <Button size="sm" onClick={() => setVentaFiscal(v)}>Preparar / revisar ARCA</Button>}
-                        {!esAnulada && puedeEmitirFiscalProd && <Button size="sm" onClick={() => setVentaFiscal(v)}>Gestionar ARCA Producción</Button>}
+                      <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-1.5 [&>button]:min-h-9 [&>button]:justify-center [&>button]:text-center [&>button]:leading-tight">
+                        {!esAnulada && puedeRevisarFiscal && <Button size="sm" variant="teal" onClick={() => setVentaFiscal(v)}>Preparar / revisar ARCA</Button>}
+                        {!esAnulada && puedeEmitirFiscalProd && <Button size="sm" variant="teal" onClick={() => setVentaFiscal(v)}>Gestionar ARCA Producción</Button>}
                         {!revisionFiscal && !emisionFiscalProd && !esAnulada && !v.afip_cae && (
-                          <button
+                          <Button
                             type="button"
+                            size="sm"
+                            variant="teal"
                             disabled={!afipConfig?.habilitado || cantArticulos === 0}
                             onClick={() => abrirModalFacturar(v)}
-                            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 shadow-2xs ${
-                              !afipConfig?.habilitado || cantArticulos === 0
-                                ? 'bg-gray-100 dark:bg-gray-800/60 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700/60 cursor-not-allowed opacity-60'
-                                : 'bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 cursor-pointer'
-                            }`}
                             title={
                               !afipConfig?.habilitado
                                 ? 'Facturación electrónica ARCA deshabilitada en Configuración'
@@ -405,42 +411,32 @@ export function HistorialTicketsModal({
                                 : 'Emitir comprobante fiscal ARCA diferido con CAE'
                             }
                           >
-                            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                              <polyline points="14 2 14 8 20 8"></polyline>
-                              <line x1="16" y1="13" x2="8" y2="13"></line>
-                              <line x1="16" y1="17" x2="8" y2="17"></line>
-                              <polyline points="10 9 9 9 8 9"></polyline>
-                            </svg>
-                            <span>Facturar ARCA</span>
-                          </button>
+                            Facturar ARCA
+                          </Button>
                         )}
 
-                        <button
+                        <Button
                           type="button"
+                          size="sm"
+                          variant="primary"
                           onClick={() => setTicketSeleccionado(ventaToTicketData(v, kiosco))}
-                          className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
                         >
-                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="6 9 6 2 18 2 18 9"/>
-                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                            <rect x="6" y="14" width="12" height="8"/>
-                          </svg>
-                          <span>Ver / Reimprimir</span>
-                        </button>
+                          Ver / Reimprimir
+                        </Button>
 
                         {devolucionHabilitada && !esAnulada && onIniciarDevolucion && (
-                          <button
+                          <Button
                             type="button"
+                            size="sm"
+                            variant="danger"
                             onClick={() => {
                               onClose()
                               onIniciarDevolucion(v)
                             }}
-                            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-red-300 dark:border-red-800/80 bg-red-50/60 hover:bg-red-100 dark:bg-red-950/30 text-red-700 dark:text-red-300 transition-all cursor-pointer"
                             title="Iniciar devolución o cambio para este comprobante"
                           >
                             Hacer Devolución
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -449,14 +445,6 @@ export function HistorialTicketsModal({
               })}
             </div>
           )}
-
-          {/* Pie informativo */}
-          <div className="pt-2 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-400">
-            <span>Mostrando hasta 50 comprobantes recientes</span>
-            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-              Cerrar
-            </Button>
-          </div>
         </div>
       </Modal>
 

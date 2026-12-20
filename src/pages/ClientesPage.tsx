@@ -266,30 +266,30 @@ export function ClientesPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               onClick={() => setFiltroEstado('TODOS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all border-2 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border cursor-pointer ${
                 filtroEstado === 'TODOS'
-                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-                  : 'border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500'
+                  ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/55 text-indigo-800 dark:text-indigo-200 shadow-2xs'
+                  : 'border-gray-300 dark:border-gray-600 bg-white/85 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
               }`}
             >
               Todos ({clientes.length})
             </button>
             <button
               onClick={() => setFiltroEstado('CON_DEUDA')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all border-2 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border cursor-pointer ${
                 filtroEstado === 'CON_DEUDA'
-                  ? 'border-amber-600 bg-amber-600 text-white shadow-xs'
-                  : 'border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500'
+                  ? 'border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/55 text-amber-800 dark:text-amber-200 shadow-2xs'
+                  : 'border-gray-300 dark:border-gray-600 bg-white/85 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
               }`}
             >
               Con Deuda ({clientesConDeuda})
             </button>
             <button
               onClick={() => setFiltroEstado('AL_DIA')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all border-2 cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border cursor-pointer ${
                 filtroEstado === 'AL_DIA'
-                  ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
-                  : 'border-gray-300 dark:border-gray-600 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500'
+                  ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50/90 dark:bg-emerald-950/55 text-emerald-800 dark:text-emerald-200 shadow-2xs'
+                  : 'border-gray-300 dark:border-gray-600 bg-white/85 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
               }`}
             >
               Al Día ({clientes.length - clientesConDeuda})
@@ -510,15 +510,15 @@ export function ClientesPage() {
         )}
       </div>
 
-      {/* ── MODAL ALTA / EDICIÓN DE CLIENTE ── */}
+      {/* ── MODAL ALTA / EDICIÓN DE CLIENTE (2 columnas horizontales) ── */}
       <Modal
         isOpen={modalClienteOpen}
         onClose={() => setModalClienteOpen(false)}
         title={clienteEditando ? 'Modificar Datos del Cliente' : 'Registrar Nuevo Cliente'}
         subtitle="Completá el nombre y WhatsApp del cliente para fiar mercadería y enviar recordatorios de cuenta."
-        size="xl"
+        size="2xl"
         adaptive
-        maxWidthRem={60}
+        maxWidthRem={68}
         footer={
           <div className="flex flex-col sm:flex-row gap-2 w-full">
             <Button
@@ -526,7 +526,7 @@ export function ClientesPage() {
               variant="secondary"
               disabled={guardandoCliente}
               onClick={() => setModalClienteOpen(false)}
-              className="order-2 sm:order-1 sm:w-1/3 py-2 text-sm font-semibold"
+              className="order-2 sm:order-1 sm:w-1/3"
             >
               Cancelar
             </Button>
@@ -535,7 +535,7 @@ export function ClientesPage() {
               form="form-cliente"
               variant="primary"
               loading={guardandoCliente}
-              className="order-1 sm:order-2 sm:w-2/3 py-2 text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+              className="order-1 sm:order-2 sm:w-2/3"
             >
               {clienteEditando ? 'Guardar Cambios' : 'Registrar Cliente'}
             </Button>
@@ -543,39 +543,33 @@ export function ClientesPage() {
         }
       >
         <form id="form-cliente" onSubmit={handleGuardarCliente} className="grid grid-cols-1 md:grid-cols-2 adaptive-modal-grid items-start">
-          {/* Columna izquierda: 1. Datos Principales + Datos opcionales */}
+          {/* Columna izquierda: 1. Datos Principales (2 cols) + Datos opcionales */}
           <div className="adaptive-modal-stack min-w-0">
             <div className="adaptive-modal-card adaptive-modal-stack bg-gray-50/60 dark:bg-gray-800/40 rounded-xl border border-gray-200 dark:border-gray-700">
               <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 1. Datos Principales
               </p>
-              <div className="adaptive-modal-stack">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <Input
                   label="Nombre o Apodo del Cliente *"
                   type="text"
-                  placeholder="Ej: Don Carlos, Juan Pérez, Vecina Marta..."
+                  placeholder="Ej: Don Carlos, Juan Pérez..."
                   value={formNombre}
                   onChange={(e) => setFormNombre(e.target.value)}
                   required
                   autoFocus
                 />
-
-                <div>
-                  <Input
-                    label="Celular o WhatsApp (para avisos de deuda)"
-                    type="tel"
-                    placeholder="Ej: 11 2345-6789"
-                    value={formTelefono}
-                    onChange={(e) => setFormTelefono(e.target.value)}
-                  />
-                  <span className="adaptive-modal-help text-[11px] text-gray-500 dark:text-gray-400">
-                    Permite enviarle su resumen de cuenta por WhatsApp automáticamente.
-                  </span>
-                </div>
+                <Input
+                  label="Celular o WhatsApp"
+                  type="tel"
+                  placeholder="Ej: 11 2345-6789"
+                  value={formTelefono}
+                  onChange={(e) => setFormTelefono(e.target.value)}
+                />
               </div>
             </div>
 
-            {/* Datos Extras y Facturación (integrado y limpio en columna izquierda) */}
+            {/* Datos Extras y Facturación */}
             <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden bg-white dark:bg-gray-800">
               <button
                 type="button"
@@ -588,45 +582,43 @@ export function ClientesPage() {
 
               {mostrarMasDatos && (
                 <div className="adaptive-modal-card adaptive-modal-stack border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/40">
-                  <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <Input
+                        label="DNI o CUIT (ARCA)"
+                        type="text"
+                        placeholder="35123456"
+                        value={formDni}
+                        onChange={(e) => setFormDni(e.target.value)}
+                      />
+                      {formDni.trim().length > 0 && (() => {
+                        const validacion = validarDocumentoArgentino(formDni.trim())
+                        return (
+                          <div className="mt-1 flex items-center gap-1 text-[11px]">
+                            {validacion.valido ? (
+                              <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                                {validacion.tipo === 'CUIT' ? 'CUIT Válido' : 'DNI Válido'}
+                              </span>
+                            ) : (
+                              <span className="text-red-600 dark:text-red-400 font-medium">
+                                {validacion.mensaje}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })()}
+                    </div>
                     <Input
-                      label="DNI o CUIT (Facturación ARCA)"
-                      type="text"
-                      placeholder="Ej: 35123456 o 20-35123456-9"
-                      value={formDni}
-                      onChange={(e) => setFormDni(e.target.value)}
-                    />
-                    {formDni.trim().length > 0 && (() => {
-                      const validacion = validarDocumentoArgentino(formDni.trim())
-                      return (
-                        <div className="mt-1 flex items-center gap-1.5 text-xs">
-                          {validacion.valido ? (
-                            <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1 text-[11px]">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                              {validacion.tipo === 'CUIT' ? 'CUIT Válido (Módulo 11 Verificado)' : 'DNI Válido'}
-                            </span>
-                          ) : (
-                            <span className="text-red-600 dark:text-red-400 font-medium flex items-center gap-1 text-[11px]">
-                              <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                              {validacion.mensaje}
-                            </span>
-                          )}
-                        </div>
-                      )
-                    })()}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <Input
-                      label="Correo Electrónico (Email)"
+                      label="Email"
                       type="email"
-                      placeholder="Ej: cliente@email.com"
+                      placeholder="cliente@email.com"
                       value={formEmail}
                       onChange={(e) => setFormEmail(e.target.value)}
                     />
                     <Input
-                      label="Dirección o Domicilio"
+                      label="Dirección"
                       type="text"
-                      placeholder="Ej: San Martín 123"
+                      placeholder="San Martín 123"
                       value={formDireccion}
                       onChange={(e) => setFormDireccion(e.target.value)}
                     />
@@ -641,56 +633,52 @@ export function ClientesPage() {
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               2. Cuenta Corriente y Fiado
             </p>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Límite máximo de fiado / crédito ($)
-              </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <Input
+                label="Límite máximo de fiado ($)"
                 type="number"
                 min="0"
                 step="500"
-                placeholder="0 = Sin límite de fiado"
+                placeholder="0 = Sin límite"
                 value={formLimite}
                 onChange={(e) => setFormLimite(e.target.value)}
               />
+              <Input
+                label="Notas o indicaciones"
+                type="text"
+                placeholder="Ej: Paga los días 5..."
+                value={formNotas}
+                onChange={(e) => setFormNotas(e.target.value)}
+              />
+            </div>
 
-              {/* Botones de selección rápida de límite */}
-              <div className="flex flex-wrap gap-1.5 mt-1.5">
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setFormLimite('0')}
+                className={`px-2.5 py-1 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
+                  formLimite === '0' || formLimite === ''
+                    ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 shadow-2xs'
+                    : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400'
+                }`}
+              >
+                Sin límite ($0)
+              </button>
+              {LIMITES_RAPIDOS_CLIENTE.map((lim) => (
                 <button
+                  key={lim}
                   type="button"
-                  onClick={() => setFormLimite('0')}
-                  className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                    formLimite === '0' || formLimite === ''
-                      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                  onClick={() => setFormLimite(lim.toString())}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-xl border transition-all cursor-pointer tabular-nums ${
+                    formLimite === lim.toString()
+                      ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 shadow-2xs'
                       : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400'
                   }`}
                 >
-                  Sin límite ($0)
+                  {formatPrecio(lim)}
                 </button>
-                {LIMITES_RAPIDOS_CLIENTE.map((lim) => (
-                  <button
-                    key={lim}
-                    type="button"
-                    onClick={() => setFormLimite(lim.toString())}
-                    className={`px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer tabular-nums ${
-                      formLimite === lim.toString()
-                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                        : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-gray-400'
-                    }`}
-                  >
-                    {formatPrecio(lim)}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
-
-            <Input
-              label="Notas o indicaciones (opcional)"
-              type="text"
-              placeholder="Ej: Vecino de la esquina, paga los días 5..."
-              value={formNotas}
-              onChange={(e) => setFormNotas(e.target.value)}
-            />
           </div>
         </form>
       </Modal>

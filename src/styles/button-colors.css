@@ -396,20 +396,38 @@
   --envase-disabled-text: #9fb0be;
   --envase-success: #94c1a9;
 }
-:root .envases-controls button[data-variant="primary"],
+:root .envases-controls button[data-variant="primary"] {
+  background: var(--envase-action-soft);
+  border-color: var(--envase-action-border);
+  color: var(--envase-accent-text);
+}
+:root .envases-controls button[data-variant="primary"]:enabled:hover {
+  background: var(--envase-action);
+  color: var(--envase-on-action);
+}
 :root .envases-controls :is([aria-label="Tipos de envase"], [aria-label="Cantidades rápidas"]) button[aria-pressed="true"] {
   background: var(--envase-action);
   border-color: var(--envase-action-border);
   color: var(--envase-on-action);
 }
-:root .envases-controls button[data-variant="primary"]:enabled:hover,
 :root .envases-controls :is([aria-label="Tipos de envase"], [aria-label="Cantidades rápidas"]) button[aria-pressed="true"]:enabled:hover {
   background: var(--envase-action-hover);
 }
 :root .envases-controls button[data-variant="success"] {
-  background: var(--envase-success);
-  border-color: var(--envase-success);
-  color: var(--envase-on-action);
+  background: var(--action-success-50);
+  border-color: var(--action-success-300);
+  color: #365d46;
+}
+:root.dark .envases-controls button[data-variant="success"] {
+  background: rgba(148, 193, 169, 0.16);
+  border-color: var(--action-success-500);
+  color: var(--action-success-100);
+}
+:root .envases-controls button[data-variant="success"]:enabled:hover {
+  background: var(--action-success-100);
+}
+:root.dark .envases-controls button[data-variant="success"]:enabled:hover {
+  background: rgba(148, 193, 169, 0.28);
 }
 :root .envases-controls button[aria-pressed] {
   border-color: var(--envase-border);

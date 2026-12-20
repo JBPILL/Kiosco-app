@@ -1115,9 +1115,9 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
       }}
       title="Cobrar"
       subtitle="Seleccioná el medio de pago, verificá el vuelto y confirmá el cobro."
-      size="xl"
+      size="2xl"
       adaptive
-      maxWidthRem={58}
+      maxWidthRem={68}
       footer={
         <Button
           size="md"
@@ -1126,7 +1126,6 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
           onClick={confirmarVenta}
           disabled={!cobroGuardado && (!puedeConfirmar || politicaNoDisponible || faltaCheckoutSeguro || (requierePinSupervisor && esperaPin > 0))}
           loading={procesando}
-          className="py-2.5 text-sm sm:text-base font-bold"
         >
           {cobroGuardado ? 'Recuperar cobro guardado' : emitirFiscal ? 'Confirmar y Facturar ARCA' : 'Confirmar y Cobrar'}
         </Button>
@@ -1322,19 +1321,14 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                 <button
                   type="button"
                   onClick={() => setEmitirFiscal(false)}
-                  className={`p-2 rounded-xl border text-xs font-bold transition-all text-left flex flex-col justify-between cursor-pointer ${
+                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between gap-2 cursor-pointer ${
                     !emitirFiscal
-                      ? 'border-indigo-600 bg-indigo-50/80 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 ring-1 ring-indigo-500/40 shadow-xs'
+                      ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 shadow-2xs'
                       : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50'
                   }`}
                 >
-                  <div className="flex items-center justify-between w-full">
-                    <span>Ticket Interno (X)</span>
-                    {!emitirFiscal && <span className="w-2 h-2 rounded-full bg-indigo-600"></span>}
-                  </div>
-                  <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400 mt-0.5">
-                    Control mostrador (sin ARCA)
-                  </span>
+                  <span>Ticket Interno (X)</span>
+                  {!emitirFiscal && <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>}
                 </button>
 
                 <button
@@ -1352,25 +1346,16 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                       ? 'La facturación fiscal no está habilitada. Podés activarla en Configuración > Facturación ARCA'
                       : undefined
                   }
-                  className={`p-2 rounded-xl border text-xs font-bold transition-all text-left flex flex-col justify-between ${
+                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between gap-2 ${
                     !afipConfig?.habilitado
                       ? 'border-gray-200 dark:border-gray-700/60 bg-gray-100/70 dark:bg-gray-800/30 text-gray-400 dark:text-gray-500 opacity-60 cursor-not-allowed'
                       : emitirFiscal
-                      ? 'border-blue-600 bg-blue-50/80 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/40 shadow-xs cursor-pointer'
+                      ? 'border-blue-300 dark:border-blue-700 bg-blue-50/90 dark:bg-blue-950/50 text-blue-800 dark:text-blue-200 shadow-2xs cursor-pointer'
                       : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50 cursor-pointer'
                   }`}
                 >
-                  <div className="flex items-center justify-between w-full">
-                    <span>Factura ARCA</span>
-                    {emitirFiscal && afipConfig?.habilitado && <span className="w-2 h-2 rounded-full bg-blue-600"></span>}
-                  </div>
-                  <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400 mt-0.5">
-                    {!afipConfig?.habilitado
-                      ? 'Deshabilitada en Configuración'
-                      : afipConfig?.condicion_iva === 'RESPONSABLE_INSCRIPTO'
-                      ? 'Factura B con CAE'
-                      : 'Factura C con CAE'}
-                  </span>
+                  <span>Factura ARCA</span>
+                  {emitirFiscal && afipConfig?.habilitado && <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>}
                 </button>
               </div>
 
