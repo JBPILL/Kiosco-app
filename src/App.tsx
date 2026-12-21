@@ -22,6 +22,7 @@ const ClientesPage = lazy(() => import('./pages/ClientesPage').then((m) => ({ de
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })))
 const SoportePage = lazy(() => import('./pages/SoportePage').then((m) => ({ default: m.SoportePage })))
 const ElectronicaPage = lazy(() => import('./pages/ElectronicaPage').then((m) => ({ default: m.ElectronicaPage })))
+const LegalPublicPage = lazy(() => import('./pages/LegalPublicPage').then((m) => ({ default: m.LegalPublicPage })))
 
 function PageLoadingFallback() {
   return (
@@ -90,12 +91,18 @@ function App() {
         <BrowserRouter>
         <AppToaster />
         {!usuario ? (
-          <Routes>
-            <Route path="*" element={<LoginScreen />} />
-          </Routes>
+          <Suspense fallback={<PageLoadingFallback />}>
+            <Routes>
+              <Route path="/terminos" element={<LegalPublicPage tipo="terminos" />} />
+              <Route path="/privacidad" element={<LegalPublicPage tipo="privacidad" />} />
+              <Route path="*" element={<LoginScreen />} />
+            </Routes>
+          </Suspense>
         ) : (
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
+              <Route path="/terminos" element={<LegalPublicPage tipo="terminos" />} />
+              <Route path="/privacidad" element={<LegalPublicPage tipo="privacidad" />} />
               <Route element={<MainLayout />}>
                 {/* Rutas compartidas (Dueño y Cajero) */}
                 <Route

@@ -3,6 +3,8 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../stores/authStore'
 import { usePwaStore } from '../../stores/pwaStore'
 import { KeyboardShortcutsModal } from '../pos/KeyboardShortcutsModal'
+import { LegalDocumentsModal } from '../legal/LegalDocumentsModal'
+import type { LegalTab } from '../../data/legalDocuments'
 import { AlPasoLogo } from './AlPasoLogo'
 import { ThemeToggle } from './ThemeToggle'
 import { esCampoEditable, ignorarAtajoGlobal } from '../../lib/keyboardShortcuts'
@@ -30,6 +32,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const { usuario, kiosco, logout } = useAuthStore()
   const { puedeInstalar, estaInstalado, instalarApp } = usePwaStore()
   const [modalShortcutsOpen, setModalShortcutsOpen] = useState(false)
+  const [legalTabAbierta, setLegalTabAbierta] = useState<LegalTab | null>(null)
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([])
 
   const itemsVisibles = useMemo(() => {
@@ -280,8 +283,8 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           </div>
         )}
 
-        {/* Cerrar sesión */}
-        <div className="px-2 pt-1 pb-[max(8px,env(safe-area-inset-bottom))] border-t border-gray-100 dark:border-gray-700/50 flex-shrink-0">
+        {/* Cerrar sesión y documentación legal */}
+        <div className="px-2 pt-1 pb-[max(8px,env(safe-area-inset-bottom))] border-t border-gray-100 dark:border-gray-700/50 flex-shrink-0 space-y-1">
           <button
             onClick={logout}
             onKeyDown={(e) => {
@@ -295,6 +298,29 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           >
             Cerrar Sesión
           </button>
+          <div className="flex items-center justify-center gap-2 px-2 pb-0.5 text-[10px] text-gray-400 dark:text-gray-500">
+            <button
+              type="button"
+              onClick={() => {
+                setLegalTabAbierta('terminos')
+                onClose()
+              }}
+              className="hover:text-indigo-600 dark:hover:text-indigo-300 hover:underline cursor-pointer"
+            >
+              Términos
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setLegalTabAbierta('privacidad')
+                onClose()
+              }}
+              className="hover:text-indigo-600 dark:hover:text-indigo-300 hover:underline cursor-pointer"
+            >
+              Privacidad
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -302,6 +328,13 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       <KeyboardShortcutsModal
         isOpen={modalShortcutsOpen}
         onClose={() => setModalShortcutsOpen(false)}
+      />
+
+      {/* Modal global de Documentación Legal */}
+      <LegalDocumentsModal
+        isOpen={legalTabAbierta !== null}
+        initialTab={legalTabAbierta ?? 'terminos'}
+        onClose={() => setLegalTabAbierta(null)}
       />
     </>
   )

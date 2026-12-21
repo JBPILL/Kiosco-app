@@ -3,6 +3,8 @@ import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Modal } from '../ui/Modal'
 import { AlPasoLogo } from '../ui/AlPasoLogo'
+import { LegalDocumentsModal } from '../legal/LegalDocumentsModal'
+import type { LegalTab } from '../../data/legalDocuments'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../stores/authStore'
 import toast from 'react-hot-toast'
@@ -17,6 +19,7 @@ export function LoginScreen() {
 
   // Estados para solicitar enlace de recuperación
   const [modalRecuperarOpen, setModalRecuperarOpen] = useState(false)
+  const [legalTabAbierta, setLegalTabAbierta] = useState<LegalTab | null>(null)
   const [emailRecuperar, setEmailRecuperar] = useState('')
   const [enviandoRecuperacion, setEnviandoRecuperacion] = useState(false)
   const [recuperacionEnviada, setRecuperacionEnviada] = useState(false)
@@ -365,10 +368,33 @@ export function LoginScreen() {
           </form>
         )}
 
-        <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-6">
-          AlPaso POS v1.0 · Sistema de gestión para kioscos y comercios
-        </p>
+        <div className="text-center text-xs text-gray-400 dark:text-gray-500 mt-5 space-y-1.5">
+          <p>AlPaso POS v1.0 · Sistema de gestión para kioscos y comercios</p>
+          <p className="text-[11px] flex items-center justify-center flex-wrap gap-x-2 gap-y-1">
+            <button
+              type="button"
+              onClick={() => setLegalTabAbierta('terminos')}
+              className="text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-300 underline underline-offset-2 cursor-pointer"
+            >
+              Términos y Condiciones
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => setLegalTabAbierta('privacidad')}
+              className="text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-300 underline underline-offset-2 cursor-pointer"
+            >
+              Política de Privacidad
+            </button>
+          </p>
+        </div>
       </div>
+
+      <LegalDocumentsModal
+        isOpen={legalTabAbierta !== null}
+        initialTab={legalTabAbierta ?? 'terminos'}
+        onClose={() => setLegalTabAbierta(null)}
+      />
 
       {/* Modal para solicitar enlace de recuperación de contraseña */}
       <Modal

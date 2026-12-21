@@ -4,6 +4,8 @@ import { useConfigAdminStore, formatearLinkWhatsApp } from '../stores/configAdmi
 import { useSoporteStore } from '../stores/soporteStore'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { Button } from '../components/ui/Button'
+import { LegalDocumentsModal } from '../components/legal/LegalDocumentsModal'
+import type { LegalTab } from '../data/legalDocuments'
 import { supabase } from '../lib/supabase'
 import toast from 'react-hot-toast'
 
@@ -84,6 +86,7 @@ export function SoportePage() {
 
   // Estado de FAQ (acordeón interactivo)
   const [faqAbierta, setFaqAbierta] = useState<number | null>(0)
+  const [legalTabAbierta, setLegalTabAbierta] = useState<LegalTab | null>(null)
 
   // Diagnóstico del sistema
   const [comprobandoNube, setComprobandoNube] = useState(false)
@@ -617,8 +620,44 @@ export function SoportePage() {
               ))}
             </div>
           </div>
+
+          {/* Documentación Legal (Términos y Privacidad Ley 25.326) */}
+          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-5 shadow-xs space-y-2.5">
+            <div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                Documentación Legal y Privacidad
+              </h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Condiciones del servicio, alcance fiscal ARCA y protección de datos (Ley N° 25.326)
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setLegalTabAbierta('terminos')}
+              >
+                Términos y Condiciones
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setLegalTabAbierta('privacidad')}
+              >
+                Política de Privacidad
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
+
+      <LegalDocumentsModal
+        isOpen={legalTabAbierta !== null}
+        initialTab={legalTabAbierta ?? 'terminos'}
+        onClose={() => setLegalTabAbierta(null)}
+      />
     </div>
   )
 }
