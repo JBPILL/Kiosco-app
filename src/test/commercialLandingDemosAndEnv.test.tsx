@@ -43,6 +43,10 @@ describe('Punto 9: Landing pública y 4 Comercios de Demostración', () => {
     expect(screen.getByText('Hogar Prisma')).toBeTruthy()
     expect(screen.getByText('Ya soy cliente · Ingresar')).toBeTruthy()
 
+    // Showcase interactivo cambia de módulo en el marco de vista previa
+    fireEvent.click(screen.getByRole('tab', { name: /02 · Control de Efectivo/i }))
+    expect(screen.getByText('alpasopos.com.ar/caja-y-arqueo')).toBeTruthy()
+
     fireEvent.click(screen.getByRole('button', { name: 'Entrar a Kiosco' }))
     await waitFor(() => {
       expect(loginMock).toHaveBeenCalledWith('kiosco.don.pedro@gmail.com', 'DonPedro2026!')
