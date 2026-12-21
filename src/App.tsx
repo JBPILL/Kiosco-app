@@ -6,12 +6,12 @@ import { MainLayout } from './components/layout/MainLayout'
 import { AppToaster } from './components/ui/Toast'
 import { AlPasoLogo } from './components/ui/AlPasoLogo'
 import { POSPage } from './pages/POSPage'
-import { CajaPage } from './pages/CajaPage'
 import { usePwaStore } from './stores/pwaStore'
 import { SingleInstanceGuard } from './components/ui/SingleInstanceGuard'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 
 // Carga diferida (Code Splitting) para módulos secundarios y administrativos
+const CajaPage = lazy(() => import('./pages/CajaPage').then((m) => ({ default: m.CajaPage })))
 const CatalogoPage = lazy(() => import('./pages/CatalogoPage').then((m) => ({ default: m.CatalogoPage })))
 const PromocionesPage = lazy(() => import('./pages/PromocionesPage').then((m) => ({ default: m.PromocionesPage })))
 const ReportesPage = lazy(() => import('./pages/ReportesPage').then((m) => ({ default: m.ReportesPage })))
@@ -22,6 +22,17 @@ const ClientesPage = lazy(() => import('./pages/ClientesPage').then((m) => ({ de
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })))
 const SoportePage = lazy(() => import('./pages/SoportePage').then((m) => ({ default: m.SoportePage })))
 const ElectronicaPage = lazy(() => import('./pages/ElectronicaPage').then((m) => ({ default: m.ElectronicaPage })))
+const LegalPublicPage = lazy(() => import('./pages/LegalPublicPage').then((m) => ({ default: m.LegalPublicPage })))
+const LandingPage = lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })))
+
+function esPwaInstaladaStandalone(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches
+  } catch {
+    return false
+  }
+}
 
 function PageLoadingFallback() {
   return (
@@ -90,12 +101,24 @@ function App() {
         <BrowserRouter>
         <AppToaster />
         {!usuario ? (
-          <Routes>
-            <Route path="*" element={<LoginScreen />} />
-          </Routes>
+          <Suspense fallback={<PageLoadingFallback />}>
+            <Routes>
+              <Route
+                path="/"
+                element={esPwaInstaladaStandalone() ? <LoginScreen /> : <LandingPage />}
+              />
+              <Route path="/promo" element={<LandingPage />} />
+              <Route path="/ingresar" element={<LoginScreen />} />
+              <Route path="/terminos" element={<LegalPublicPage tipo="terminos" />} />
+              <Route path="/privacidad" element={<LegalPublicPage tipo="privacidad" />} />
+              <Route path="*" element={<LoginScreen />} />
+            </Routes>
+          </Suspense>
         ) : (
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
+              <Route path="/terminos" element={<LegalPublicPage tipo="terminos" />} />
+              <Route path="/privacidad" element={<LegalPublicPage tipo="privacidad" />} />
               <Route element={<MainLayout />}>
                 {/* Rutas compartidas (Dueño y Cajero) */}
                 <Route

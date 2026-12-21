@@ -1,17 +1,38 @@
 // Utilidades generales del sistema
 
+const ARS_CURRENCY_FORMATTER = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+})
+
+const AR_NUMBER_FORMATTER = new Intl.NumberFormat('es-AR', {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+})
+
+const AR_DATETIME_FORMATTER = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+const AR_DATE_FORMATTER = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
 /**
  * Formatea un número como precio argentino
  * Ejemplo: 2500.50 → "$2.500,50"
  */
 export function formatPrecio(monto?: number | null): string {
   const val = typeof monto === 'number' && !isNaN(monto) ? monto : 0
-  return new Intl.NumberFormat('es-AR', {
-    style: 'currency',
-    currency: 'ARS',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(val)
+  return ARS_CURRENCY_FORMATTER.format(val)
 }
 
 /**
@@ -20,10 +41,7 @@ export function formatPrecio(monto?: number | null): string {
  */
 export function formatNumero(monto?: number | null): string {
   const val = typeof monto === 'number' && !isNaN(monto) ? monto : 0
-  return new Intl.NumberFormat('es-AR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(val)
+  return AR_NUMBER_FORMATTER.format(val)
 }
 
 /**
@@ -168,13 +186,7 @@ export function formatFecha(fecha?: string | null): string {
   try {
     const d = new Date(fecha)
     if (isNaN(d.getTime())) return '—'
-    return new Intl.DateTimeFormat('es-AR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(d)
+    return AR_DATETIME_FORMATTER.format(d)
   } catch {
     return '—'
   }
@@ -189,11 +201,7 @@ export function formatFechaCorta(fecha?: string | null): string {
   try {
     const d = new Date(fecha)
     if (isNaN(d.getTime())) return '—'
-    return new Intl.DateTimeFormat('es-AR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(d)
+    return AR_DATE_FORMATTER.format(d)
   } catch {
     return '—'
   }
@@ -287,23 +295,45 @@ function sinCostosEnCache(productos: any[]): any[] {
   return productos.map((producto) => ({ ...producto, precio_costo: 0 }))
 }
 
+interface ProductosMemCacheEntry {
+  raw: string
+  items: any[]
+}
+
+const productosMemCache = new Map<string, ProductosMemCacheEntry>()
+
 /**
  * Lee la lista de productos cacheados para el kiosco activo con fallback a clave genérica.
+ * Usa caché en memoria validada contra el string raw para evitar JSON.parse/JSON.stringify
+ * en cada tecla del buscador POS o escaneo con pistola.
  */
 export function getCachedProductos(kioscoId?: string | null): any[] {
   if (typeof window === 'undefined') return []
   try {
     const key = getProductosCacheKey(kioscoId)
     const raw = localStorage.getItem(key) || (kioscoId ? localStorage.getItem('kiosko_cache_productos') : null)
-    if (!raw) return []
+    if (!raw) {
+      productosMemCache.delete(key)
+      return []
+    }
+    const cached = productosMemCache.get(key)
+    if (cached && cached.raw === raw) {
+      return cached.items
+    }
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
+    const tieneCostoSinLimpiar = parsed.some((p) => p && p.precio_costo !== 0)
+    if (!tieneCostoSinLimpiar) {
+      productosMemCache.set(key, { raw, items: parsed })
+      return parsed
+    }
     const productosSeguros = sinCostosEnCache(parsed)
     const jsonSeguro = JSON.stringify(productosSeguros)
     if (jsonSeguro !== raw) {
       localStorage.setItem(key, jsonSeguro)
       localStorage.setItem('kiosko_cache_productos', jsonSeguro)
     }
+    productosMemCache.set(key, { raw: jsonSeguro, items: productosSeguros })
     return productosSeguros
   } catch {
     return []
@@ -316,11 +346,14 @@ export function getCachedProductos(kioscoId?: string | null): any[] {
 export function saveCachedProductos(productos: any[], kioscoId?: string | null): void {
   if (typeof window === 'undefined') return
   try {
-    const json = JSON.stringify(sinCostosEnCache(productos))
+    const seguros = sinCostosEnCache(productos)
+    const json = JSON.stringify(seguros)
     const key = getProductosCacheKey(kioscoId)
     localStorage.setItem(key, json)
     // Sincronizar clave global como compatibilidad
     localStorage.setItem('kiosko_cache_productos', json)
+    productosMemCache.set(key, { raw: json, items: seguros })
+    productosMemCache.set('kiosko_cache_productos', { raw: json, items: seguros })
   } catch (e) {
     console.warn('Error guardando productos en caché local:', e)
   }
@@ -333,8 +366,11 @@ export function clearCachedProductos(kioscoId?: string | null): void {
   if (typeof window === 'undefined') return
   try {
     localStorage.removeItem('kiosko_cache_productos')
+    productosMemCache.delete('kiosko_cache_productos')
     if (kioscoId) {
-      localStorage.removeItem(getProductosCacheKey(kioscoId))
+      const key = getProductosCacheKey(kioscoId)
+      localStorage.removeItem(key)
+      productosMemCache.delete(key)
     }
   } catch {}
 }

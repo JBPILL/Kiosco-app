@@ -3,6 +3,21 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import './stores/fontSizeStore'
 import App from './App'
+import { initGlobalErrorMonitoring } from './lib/errorMonitoring'
+import { useAuthStore } from './stores/authStore'
+
+initGlobalErrorMonitoring(() => {
+  try {
+    const s = useAuthStore.getState()
+    return {
+      kioscoId: s.usuario?.kiosco_id || s.kiosco?.id || null,
+      rol: s.usuario?.rol || null,
+      rubro: s.kiosco?.rubro || null,
+    }
+  } catch {
+    return {}
+  }
+})
 
 // ── Pantalla completa automática al iniciar ──────────────────────────────────
 // Los navegadores no permiten requestFullscreen sin un gesto del usuario.

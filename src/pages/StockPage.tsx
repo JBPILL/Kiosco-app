@@ -1,7 +1,7 @@
 import { moduleTabsClassName, moduleTabClassName, moduleTabActiveClassName, moduleTabInactiveClassName } from '../components/ui/moduleTabStyles'
 import { IndicatorCard } from '../components/ui/IndicatorCard'
 import { RefreshButton } from '../components/ui/RefreshButton'
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef, useDeferredValue, Suspense, lazy } from 'react'
 import { supabase } from '../lib/supabase'
 import { formatFecha, formatPrecio, getCachedProductos, saveCachedProductos, clearCachedProductos } from '../lib/utils'
 import { playScanSound } from '../lib/sound'
@@ -10,10 +10,15 @@ import { useAuthStore } from '../stores/authStore'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Modal } from '../components/ui/Modal'
-import { BarcodeScannerModal } from '../components/pos/BarcodeScannerModal'
 import { TicketReceiptModal, type TicketData } from '../components/pos/TicketReceiptModal'
-import { AuditoriaInventarioModal } from '../components/stock/AuditoriaInventarioModal'
 import { ventaToTicketData } from '../lib/ticketUtils'
+
+const BarcodeScannerModal = lazy(() =>
+  import('../components/pos/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
+)
+const AuditoriaInventarioModal = lazy(() =>
+  import('../components/stock/AuditoriaInventarioModal').then((m) => ({ default: m.AuditoriaInventarioModal }))
+)
 import { useDevolucionStore } from '../stores/devolucionStore'
 import { useLoteStore, calcularDiasHastaVencimiento } from '../stores/loteStore'
 import type { Producto, MovimientoStock } from '../types/database'
@@ -70,6 +75,13 @@ export function StockPage() {
   // Filtros del historial
   const [filtroTipo, setFiltroTipo] = useState<'TODOS' | 'INGRESO' | 'EGRESO' | 'AJUSTE'>('TODOS')
   const [busquedaHistorial, setBusquedaHistorial] = useState('')
+  const busquedaHistorialDiferida = useDeferredValue(busquedaHistorial)
+  const busquedaLoteDiferida = useDeferredValue(busquedaLote)
+  const productosMap = useMemo(() => {
+    const map = new Map<string, Producto>()
+    for (const p of productos) map.set(p.id, p)
+    return map
+  }, [productos])
   const [panelStockBajoExpandido, setPanelStockBajoExpandido] = useState(true)
   const [exportando, setExportando] = useState(false)
   const [limiteMovimientos, setLimiteMovimientos] = useState(100)
@@ -460,8 +472,8 @@ export function StockPage() {
       }
 
       // Filtro por texto de búsqueda
-      if (busquedaHistorial.trim()) {
-        const q = busquedaHistorial.toLowerCase()
+      if (busquedaHistorialDiferida.trim()) {
+        const q = busquedaHistorialDiferida.toLowerCase()
         const matchDesc = m.producto?.descripcion?.toLowerCase().includes(q) || false
         const matchCodigo = m.producto?.codigo_barras?.toLowerCase().includes(q) || false
         const matchMotivo = m.motivo?.toLowerCase().includes(q) || false
@@ -471,7 +483,7 @@ export function StockPage() {
 
       return true
     })
-  }, [movimientos, filtroTipo, busquedaHistorial])
+  }, [movimientos, filtroTipo, busquedaHistorialDiferida])
 
   // Lotes y Vencimientos calculados
   const alertasLotes = useMemo(() => {
@@ -481,13 +493,13 @@ export function StockPage() {
   }, [obtenerAlertas, lotes])
 
   const lotesFiltrados = useMemo(() => {
+    const q = busquedaLoteDiferida.toLowerCase()
     return lotes.filter((l) => {
       if (!l.activo || l.cantidad_actual <= 0) return false
-      const prod = productos.find((p) => p.id === l.producto_id)
+      const prod = productosMap.get(l.producto_id)
       const desc = prod?.descripcion.toLowerCase() || ''
       const code = prod?.codigo_barras?.toLowerCase() || ''
       const loteNum = l.numero_lote?.toLowerCase() || ''
-      const q = busquedaLote.toLowerCase()
 
       if (q && !desc.includes(q) && !code.includes(q) && !loteNum.includes(q)) {
         return false
@@ -501,7 +513,7 @@ export function StockPage() {
 
       return true
     })
-  }, [lotes, productos, busquedaLote, filtroEstadoLote])
+  }, [lotes, productosMap, busquedaLoteDiferida, filtroEstadoLote])
 
   const handleDarDeBajaLote = async (loteId: string) => {
     if (bajaLoteEnProgreso === loteId) return
@@ -1526,12 +1538,16 @@ export function StockPage() {
         </div>
       </Modal>
 
-      {/* Modal de Escaneo por Cámara */}
-      <BarcodeScannerModal
-        isOpen={modalScannerOpen}
-        onClose={() => setModalScannerOpen(false)}
-        onProductScanned={handleProductoEscaneadoCamara}
-      />
+      {/* Modal de Escaneo por Cámara (carga diferida) */}
+      {modalScannerOpen && (
+        <Suspense fallback={null}>
+          <BarcodeScannerModal
+            isOpen={modalScannerOpen}
+            onClose={() => setModalScannerOpen(false)}
+            onProductScanned={handleProductoEscaneadoCamara}
+          />
+        </Suspense>
+      )}
 
       {/* Modal de visualización de Comprobante / Ticket */}
       <TicketReceiptModal
@@ -1540,17 +1556,21 @@ export function StockPage() {
         ticket={ticketParaVer}
       />
 
-      {/* Modal de Auditoría y Toma de Inventario Físico */}
-      <AuditoriaInventarioModal
-        isOpen={modalAuditoriaOpen}
-        onClose={() => setModalAuditoriaOpen(false)}
-        productos={productos}
-        onInventarioAplicado={() => {
-          cargarProductos()
-          cargarMovimientos()
-          cargarLotes(usuario?.kiosco_id || kiosco?.id || undefined)
-        }}
-      />
+      {/* Modal de Auditoría y Toma de Inventario Físico (carga diferida) */}
+      {modalAuditoriaOpen && (
+        <Suspense fallback={null}>
+          <AuditoriaInventarioModal
+            isOpen={modalAuditoriaOpen}
+            onClose={() => setModalAuditoriaOpen(false)}
+            productos={productos}
+            onInventarioAplicado={() => {
+              cargarProductos()
+              cargarMovimientos()
+              cargarLotes(usuario?.kiosco_id || kiosco?.id || undefined)
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

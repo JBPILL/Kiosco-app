@@ -173,4 +173,21 @@ describe('caché local de productos (multi-kiosco)', () => {
     clearCachedProductos('k1')
     expect(getCachedProductos('k1')).toEqual([])
   })
+
+  it('reutiliza caché en memoria sin re-parsear y se invalida si localStorage cambia externamente', () => {
+    saveCachedProductos([{ id: 'p1', descripcion: 'Agua', precio_costo: 500 }], 'k-mem')
+    const primera = getCachedProductos('k-mem')
+    const segunda = getCachedProductos('k-mem')
+    expect(segunda).toBe(primera)
+    expect(primera[0].precio_costo).toBe(0)
+
+    // Simular actualización externa en localStorage con costo sin sanitizar
+    localStorage.setItem(
+      'kiosko_cache_productos_k-mem',
+      JSON.stringify([{ id: 'p2', descripcion: 'Soda', precio_costo: 999 }])
+    )
+    const tercera = getCachedProductos('k-mem')
+    expect(tercera).not.toBe(primera)
+    expect(tercera).toEqual([{ id: 'p2', descripcion: 'Soda', precio_costo: 0 }])
+  })
 })

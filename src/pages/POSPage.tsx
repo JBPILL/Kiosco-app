@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, Suspense, lazy } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useCartStore } from '../stores/cartStore'
@@ -15,20 +15,42 @@ import { CobrosManualesPendientes } from '../components/pos/CobrosManualesPendie
 import { OperacionesPilotoPendientes } from '../components/pos/OperacionesPilotoPendientes'
 import { TicketReceiptModal, type TicketData } from '../components/pos/TicketReceiptModal'
 import { abrirCajonDineroDirecto, getAperturaAutomaticaCajon } from '../lib/escposPrinter'
-import { BarcodeScannerModal } from '../components/pos/BarcodeScannerModal'
 import { KeyboardShortcutsModal } from '../components/pos/KeyboardShortcutsModal'
 import { ArticuloLibreModal } from '../components/pos/ArticuloLibreModal'
 import { BalanzaManualModal } from '../components/pos/BalanzaManualModal'
 import { DevolucionModal } from '../components/pos/DevolucionModal'
-import { DevolucionEfectivoModal } from '../components/pos/DevolucionEfectivoModal'
-import { HistorialTicketsModal } from '../components/pos/HistorialTicketsModal'
-import { RecibirEnvaseModal } from '../components/pos/RecibirEnvaseModal'
-import { EnvasesOperativosModal } from '../components/pos/EnvasesOperativosModal'
 import { envasesTransaccionalesActivos, devolucionesEfectivoActivas } from '../lib/pilotExpansion'
 import { RetiroCajaModal } from '../components/pos/RetiroCajaModal'
 import { AltaRapidaModal } from '../components/pos/AltaRapidaModal'
-import { buscarEnCatalogoMaestro, type ProductoMaestro } from '../data/catalogoMaestroArgentino'
-import { CATALOGO_MAESTRO_LIBRERIA } from '../data/catalogoMaestroLibreria'
+import type { ProductoMaestro } from '../data/catalogoMaestroArgentino'
+
+const BarcodeScannerModal = lazy(() =>
+  import('../components/pos/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
+)
+const DevolucionEfectivoModal = lazy(() =>
+  import('../components/pos/DevolucionEfectivoModal').then((m) => ({ default: m.DevolucionEfectivoModal }))
+)
+const HistorialTicketsModal = lazy(() =>
+  import('../components/pos/HistorialTicketsModal').then((m) => ({ default: m.HistorialTicketsModal }))
+)
+const RecibirEnvaseModal = lazy(() =>
+  import('../components/pos/RecibirEnvaseModal').then((m) => ({ default: m.RecibirEnvaseModal }))
+)
+const EnvasesOperativosModal = lazy(() =>
+  import('../components/pos/EnvasesOperativosModal').then((m) => ({ default: m.EnvasesOperativosModal }))
+)
+
+async function buscarSugerenciaCatalogoMaestro(
+  codeTrim: string,
+  esFotocopiadora: boolean
+): Promise<ProductoMaestro | null> {
+  const { buscarEnCatalogoMaestro } = await import('../data/catalogoMaestroArgentino')
+  if (esFotocopiadora) {
+    const { CATALOGO_MAESTRO_LIBRERIA } = await import('../data/catalogoMaestroLibreria')
+    return CATALOGO_MAESTRO_LIBRERIA.find((p) => p.codigo_barras === codeTrim) || buscarEnCatalogoMaestro(codeTrim) || null
+  }
+  return buscarEnCatalogoMaestro(codeTrim) || null
+}
 import { parsearCodigoBalanza, buscarProductoPorCodigoBalanza } from '../lib/barcodeParser'
 import { useBarcodeGun } from '../hooks/useBarcodeGun'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
@@ -78,17 +100,18 @@ export function POSPage() {
   const [codigoParaAlta, setCodigoParaAlta] = useState('')
   const [productoSugeridoParaAlta, setProductoSugeridoParaAlta] = useState<ProductoMaestro | null>(null)
 
-  const {
-    agregarProducto,
-    totalItems,
-    totalMonto,
-    ventasEnEspera,
-    recuperarVenta,
-    eliminarVentaEnEspera,
-  } = useCartStore()
+  const agregarProducto = useCartStore((s) => s.agregarProducto)
+  const ventasEnEspera = useCartStore((s) => s.ventasEnEspera)
+  const recuperarVenta = useCartStore((s) => s.recuperarVenta)
+  const eliminarVentaEnEspera = useCartStore((s) => s.eliminarVentaEnEspera)
+  const cantItems = useCartStore((s) => s.totalItems())
+  const total = useCartStore((s) => s.totalMonto())
 
-  const cantItems = totalItems()
-  const total = totalMonto()
+  const promosActivas = useMemo(() => promociones.filter((p) => p.activo), [promociones])
+  const combosActivosCount = useMemo(
+    () => promosActivas.filter((p) => p.tipo === 'COMBO').length,
+    [promosActivas]
+  )
 
   // Cargar favoritos
   const cargarFavoritos = useCallback(async () => {
@@ -472,14 +495,12 @@ export function POSPage() {
             saveCachedProductos([data, ...list], kid)
           }
         } else {
-          // Disparar Asistente de Alta Rápida On-The-Fly con Catálogo Semilla
+          // Disparar Asistente de Alta Rápida On-The-Fly con Catálogo Semilla (carga bajo demanda)
           window.dispatchEvent(new CustomEvent('pos-clear-search'))
-          const matchMaestro = esFotocopiadora
-            ? CATALOGO_MAESTRO_LIBRERIA.find((p) => p.codigo_barras === codeTrim) || buscarEnCatalogoMaestro(codeTrim)
-            : buscarEnCatalogoMaestro(codeTrim)
+          const matchMaestro = await buscarSugerenciaCatalogoMaestro(codeTrim, esFotocopiadora)
           playScanSound('warning')
           setCodigoParaAlta(codeTrim)
-          setProductoSugeridoParaAlta(matchMaestro || null)
+          setProductoSugeridoParaAlta(matchMaestro)
           setModalAltaRapidaOpen(true)
         }
       } catch (err) {
@@ -493,15 +514,13 @@ export function POSPage() {
 
   // Asistente on-the-fly disparado cuando el cajero presiona Enter en un código desconocido en el buscador
   const handleCodigoNoEncontradoDesdeBuscador = useCallback(
-    (code: string) => {
+    async (code: string) => {
       const codeTrim = code.trim()
       if (!codeTrim) return
-      const matchMaestro = esFotocopiadora
-        ? CATALOGO_MAESTRO_LIBRERIA.find((p) => p.codigo_barras === codeTrim) || buscarEnCatalogoMaestro(codeTrim)
-        : buscarEnCatalogoMaestro(codeTrim)
+      const matchMaestro = await buscarSugerenciaCatalogoMaestro(codeTrim, esFotocopiadora)
       playScanSound('warning')
       setCodigoParaAlta(codeTrim)
-      setProductoSugeridoParaAlta(matchMaestro || null)
+      setProductoSugeridoParaAlta(matchMaestro)
       setModalAltaRapidaOpen(true)
     },
     [esFotocopiadora]
@@ -515,7 +534,7 @@ export function POSPage() {
       })
       return
     }
-    const montoTotal = totalMonto()
+    const montoTotal = useCartStore.getState().totalMonto()
     if (montoTotal <= 0) {
       toast.error(
         'El ticket posee saldo a favor del cliente o monto $0. Utilizá "Recibir Envase > Pagar en efectivo" o agregá productos para cobrar.',
@@ -549,7 +568,7 @@ export function POSPage() {
         window.dispatchEvent(new CustomEvent('pos-focus-ticket'))
       },
       onCobrar: () => {
-        if (cantItems > 0 && totalMonto() > 0 && !paymentOpen) {
+        if (cantItems > 0 && useCartStore.getState().totalMonto() > 0 && !paymentOpen) {
           handleAbrirCobro()
         }
       },
@@ -690,9 +709,9 @@ export function POSPage() {
                 title="Combos y ofertas (Alt + P)"
               >
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 3h9l9 9-9 9-9-9V3ZM7 7h.01" /></svg><span>Combos y Ofertas</span>
-                {promociones.filter((p) => p.activo).length > 0 && (
+                {promosActivas.length > 0 && (
                   <span className="px-1.5 py-0.5 bg-teal-200 dark:bg-teal-800 text-teal-900 dark:text-teal-100 rounded-full text-[10px] font-bold">
-                    {promociones.filter((p) => p.activo).length}
+                    {promosActivas.length}
                   </span>
                 )}
               </button>
@@ -928,14 +947,18 @@ export function POSPage() {
         ticket={ticketReciente}
       />
 
-      {/* Modal de escaneo por cámara */}
-      <BarcodeScannerModal
-        isOpen={modalScannerOpen}
-        onClose={() => setModalScannerOpen(false)}
-        onProductScanned={(producto) => {
-          handleSeleccion(producto)
-        }}
-      />
+      {/* Modal de escaneo por cámara (carga diferida) */}
+      {modalScannerOpen && (
+        <Suspense fallback={null}>
+          <BarcodeScannerModal
+            isOpen={modalScannerOpen}
+            onClose={() => setModalScannerOpen(false)}
+            onProductScanned={(producto) => {
+              handleSeleccion(producto)
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Modal de ingreso de peso para artículos de balanza / fiambrería */}
       <BalanzaManualModal
@@ -971,12 +994,18 @@ export function POSPage() {
       />
 
       {/* Modal de devoluciones y cambios de venta */}
-      {devolucionesEfectivoActivas() ? <DevolucionEfectivoModal
-        isOpen={modalDevolucionOpen}
-        ventaInicial={ventaParaDevolver}
-        onClose={() => { setModalDevolucionOpen(false); setVentaParaDevolver(null) }}
-        onDevolucionExitosa={() => { refrescarProductosVista(); verificarSesionActiva() }}
-      /> : <DevolucionModal
+      {devolucionesEfectivoActivas() ? (
+        modalDevolucionOpen && (
+          <Suspense fallback={null}>
+            <DevolucionEfectivoModal
+              isOpen={modalDevolucionOpen}
+              ventaInicial={ventaParaDevolver}
+              onClose={() => { setModalDevolucionOpen(false); setVentaParaDevolver(null) }}
+              onDevolucionExitosa={() => { refrescarProductosVista(); verificarSesionActiva() }}
+            />
+          </Suspense>
+        )
+      ) : <DevolucionModal
         isOpen={modalDevolucionOpen}
         ventaInicial={ventaParaDevolver}
         onClose={() => {
@@ -989,21 +1018,25 @@ export function POSPage() {
         }}
       />}
 
-      {/* Modal de historial de comprobantes y reimpresión */}
-      <HistorialTicketsModal
-        onOperacionRegistrada={() => { refrescarProductosVista(); void useCajaStore.getState().cargarResumenSesion() }}
-        isOpen={modalTicketsOpen}
-        onClose={() => setModalTicketsOpen(false)}
-        onIniciarDevolucion={(v) => {
-          const errorFueraDeAlcance = devolucionesEfectivoActivas() ? null : errorDevolucionFueraDeAlcance(kioskoPilotStrictScopeActivo())
-          if (errorFueraDeAlcance) {
-            toast.error(errorFueraDeAlcance)
-            return
-          }
-          setVentaParaDevolver(v)
-          setModalDevolucionOpen(true)
-        }}
-      />
+      {/* Modal de historial de comprobantes y reimpresión (carga diferida) */}
+      {modalTicketsOpen && (
+        <Suspense fallback={null}>
+          <HistorialTicketsModal
+            onOperacionRegistrada={() => { refrescarProductosVista(); void useCajaStore.getState().cargarResumenSesion() }}
+            isOpen={modalTicketsOpen}
+            onClose={() => setModalTicketsOpen(false)}
+            onIniciarDevolucion={(v) => {
+              const errorFueraDeAlcance = devolucionesEfectivoActivas() ? null : errorDevolucionFueraDeAlcance(kioskoPilotStrictScopeActivo())
+              if (errorFueraDeAlcance) {
+                toast.error(errorFueraDeAlcance)
+                return
+              }
+              setVentaParaDevolver(v)
+              setModalDevolucionOpen(true)
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Modal de Combos y Promociones Activas */}
       <Modal
@@ -1014,10 +1047,10 @@ export function POSPage() {
       >
         <div className="space-y-3">
 
-          <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-xl bg-indigo-50 dark:bg-indigo-950/40 px-3 py-2 font-semibold text-indigo-700 dark:text-indigo-300">{promociones.filter((p) => p.activo).length} reglas habilitadas</span><span className="rounded-xl bg-teal-50 dark:bg-teal-950/40 px-3 py-2 font-semibold text-teal-700 dark:text-teal-300">{promociones.filter((p) => p.activo && p.tipo === 'COMBO').length} combos</span></div>
+          <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-xl bg-indigo-50 dark:bg-indigo-950/40 px-3 py-2 font-semibold text-indigo-700 dark:text-indigo-300">{promosActivas.length} reglas habilitadas</span><span className="rounded-xl bg-teal-50 dark:bg-teal-950/40 px-3 py-2 font-semibold text-teal-700 dark:text-teal-300">{combosActivosCount} combos</span></div>
 
           <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
-            {promociones.filter((p) => p.activo).length === 0 ? (
+            {promosActivas.length === 0 ? (
               <div className="text-center py-10 px-4 space-y-3 bg-gray-50 dark:bg-gray-900/40 rounded-xl border border-dashed border-gray-200 dark:border-gray-700">
                 <p className="text-sm font-bold text-gray-800 dark:text-gray-200">
                   No hay promociones ni combos activos en este momento
@@ -1037,8 +1070,7 @@ export function POSPage() {
                 </Button>
               </div>
             ) : (
-              promociones
-                .filter((p) => p.activo)
+              promosActivas
                 .map((promo) => {
                   const esCombo = promo.tipo === 'COMBO'
                   return (
@@ -1127,13 +1159,19 @@ export function POSPage() {
         </div>
       </Modal>
 
-      {/* Modal para recibir envases retornables vacíos */}
-      {tieneEnvases && (envasesTransaccionalesActivos() ? <EnvasesOperativosModal isOpen={modalEnvaseOpen} onClose={() => setModalEnvaseOpen(false)} /> : (
-        <RecibirEnvaseModal
-          isOpen={modalEnvaseOpen}
-          onClose={() => setModalEnvaseOpen(false)}
-        />
-      ))}
+      {/* Modal para recibir envases retornables vacíos (carga diferida) */}
+      {tieneEnvases && modalEnvaseOpen && (
+        <Suspense fallback={null}>
+          {envasesTransaccionalesActivos() ? (
+            <EnvasesOperativosModal isOpen={modalEnvaseOpen} onClose={() => setModalEnvaseOpen(false)} />
+          ) : (
+            <RecibirEnvaseModal
+              isOpen={modalEnvaseOpen}
+              onClose={() => setModalEnvaseOpen(false)}
+            />
+          )}
+        </Suspense>
+      )}
 
       {/* Modal para retiro rápido de efectivo en mostrador (Sangría de caja) */}
       <RetiroCajaModal

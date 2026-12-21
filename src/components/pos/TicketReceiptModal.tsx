@@ -4,7 +4,6 @@ import { prepararContenedoresImpresion } from '../../lib/ticketPrintAncestors'
 import { formatPrecio, formatFecha, formatNumero, formatearPromoTicket } from '../../lib/utils'
 import { generarImagenQRAFIP } from '../../lib/afipQR'
 import { imprimirTicketEscPosDirecto, isWebSerialSupported } from '../../lib/escposPrinter'
-import { exportarTicketVentaPDF, compartirTicketVentaWhatsApp } from '../../lib/pdfVentaUtils'
 import { getAnchoTicketGuardado, guardarAnchoTicket, type AnchoPapelTicket } from '../../lib/ticketPreferences'
 import {
   validarTicketFiscalAutorizado,
@@ -200,6 +199,7 @@ export function TicketReceiptModal({ isOpen, onClose, ticket }: TicketReceiptMod
     if (!ticket || impresionBloqueada) return
     setGenerandoPdf(true)
     try {
+      const { exportarTicketVentaPDF } = await import('../../lib/pdfVentaUtils')
       const ok = await exportarTicketVentaPDF(ticket, anchoPapel)
       if (ok) {
         toast.success(`Ticket PDF (${anchoPapel}) descargado`)
@@ -239,6 +239,7 @@ export function TicketReceiptModal({ isOpen, onClose, ticket }: TicketReceiptMod
     }
     setEnviandoWhatsApp(true)
     try {
+      const { compartirTicketVentaWhatsApp } = await import('../../lib/pdfVentaUtils')
       await compartirTicketVentaWhatsApp(ticket, tel, anchoPapel)
       setMostrarInputTelefono(false)
     } catch (e: unknown) {

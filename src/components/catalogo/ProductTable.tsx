@@ -1,5 +1,5 @@
 import { RefreshButton } from '../ui/RefreshButton'
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useDeferredValue } from 'react'
 import type { Producto, Categoria } from '../../types/database'
 import { formatPrecio, nivelStock } from '../../lib/utils'
 import { SearchInput } from '../ui/SearchInput'
@@ -38,6 +38,7 @@ interface ProductTableProps {
 }
 
 type SortField = 'descripcion' | 'categoria' | 'stock' | 'precio_venta' | 'precio_costo'
+const PAGE_SIZE = 60
 
 export function ProductTable({
   productos,
@@ -60,6 +61,8 @@ export function ProductTable({
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
   const [sortField, setSortField] = useState<SortField>('categoria')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
+  const [paginaActual, setPaginaActual] = useState(1)
+  const busquedaDiferida = useDeferredValue(busqueda)
 
   useEffect(() => {
     cargarProveedores()
@@ -78,6 +81,7 @@ export function ProductTable({
   }, [categorias])
 
   const handleSort = (field: SortField) => {
+    setPaginaActual(1)
     if (sortField === field) {
       setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'))
     } else {
@@ -106,7 +110,7 @@ export function ProductTable({
       if (categoriaFiltro === '__SIN_CATEGORIA__') {
         list = list.filter((p) => !p.categoria_id && !p.categoria?.id)
       } else {
-        const catObj = categorias.find((c) => c.id === categoriaFiltro)
+        const catObj = categoriasMap.get(categoriaFiltro)
         const catNombreNorm = catObj?.nombre?.toLowerCase().trim()
 
         list = list.filter((p) => {
@@ -131,9 +135,9 @@ export function ProductTable({
       return 'Sin categoría'
     }
 
-    // 2. Filtrar por búsqueda
-    if (busqueda && busqueda.trim()) {
-      const q = busqueda.toLowerCase().trim()
+    // 2. Filtrar por búsqueda (diferida para mantener 60fps al escribir en catálogos grandes)
+    if (busquedaDiferida && busquedaDiferida.trim()) {
+      const q = busquedaDiferida.toLowerCase().trim()
       list = list.filter((p) => {
         const desc = (p.descripcion || '').toLowerCase()
         const cod = (p.codigo_barras || '').toLowerCase()
@@ -171,7 +175,16 @@ export function ProductTable({
       if (valA > valB) return sortDirection === 'asc' ? 1 : -1
       return 0
     })
-  }, [productos, categoriaFiltro, proveedorFiltro, busqueda, sortField, sortDirection, categorias])
+  }, [productos, categoriaFiltro, proveedorFiltro, busquedaDiferida, sortField, sortDirection, categoriasMap])
+
+  const totalResultados = productosFiltradosYOrdenados.length
+  const totalPaginas = Math.max(1, Math.ceil(totalResultados / PAGE_SIZE))
+  const paginaSegura = Math.min(paginaActual, totalPaginas)
+  const indiceInicio = (paginaSegura - 1) * PAGE_SIZE
+  const productosPaginados = useMemo(
+    () => productosFiltradosYOrdenados.slice(indiceInicio, indiceInicio + PAGE_SIZE),
+    [productosFiltradosYOrdenados, indiceInicio]
+  )
 
   return (
     <div>
@@ -181,8 +194,14 @@ export function ProductTable({
           <SearchInput
             placeholder="Buscar por nombre o código..."
             value={busqueda}
-            onChange={(e) => onBusquedaChange(e.target.value)}
-            onClear={() => onBusquedaChange('')}
+            onChange={(e) => {
+              setPaginaActual(1)
+              onBusquedaChange(e.target.value)
+            }}
+            onClear={() => {
+              setPaginaActual(1)
+              onBusquedaChange('')
+            }}
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -190,7 +209,10 @@ export function ProductTable({
             className="flex-1 sm:flex-initial rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-xs sm:text-sm focus:border-indigo-500 min-h-[36px]"
             aria-label="Filtrar por categoría"
             value={categoriaFiltro || ''}
-            onChange={(e) => onCategoriaChange(e.target.value || null)}
+            onChange={(e) => {
+              setPaginaActual(1)
+              onCategoriaChange(e.target.value || null)
+            }}
           >
             <option value="">Todas las categorías</option>
             <option value="__SIN_CATEGORIA__">Sin categoría (—)</option>
@@ -203,7 +225,10 @@ export function ProductTable({
             className="flex-1 sm:flex-initial rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 px-3 py-2 text-xs sm:text-sm focus:border-indigo-500 min-h-[36px]"
             aria-label="Filtrar por proveedor"
             value={proveedorFiltro || ''}
-            onChange={(e) => setProveedorFiltro(e.target.value || null)}
+            onChange={(e) => {
+              setPaginaActual(1)
+              setProveedorFiltro(e.target.value || null)
+            }}
           >
             <option value="">Todos los proveedores</option>
             {proveedores.filter((p) => p.activo).map((prov) => (
@@ -256,9 +281,9 @@ export function ProductTable({
             {categoriaFiltro === '__SIN_CATEGORIA__'
               ? 'No hay productos huérfanos sin categoría.'
               : categoriaFiltro
-              ? `No hay productos cargados en la categoría "${categorias.find((c) => c.id === categoriaFiltro)?.nombre || 'seleccionada'}".`
+              ? `No hay productos cargados en la categoría "${categoriasMap.get(categoriaFiltro)?.nombre || 'seleccionada'}".`
               : proveedorFiltro
-              ? `No hay productos asociados al proveedor "${proveedores.find((p) => p.id === proveedorFiltro)?.nombre || 'seleccionado'}".`
+              ? `No hay productos asociados al proveedor "${proveedoresMap.get(proveedorFiltro) || 'seleccionado'}".`
               : busqueda
               ? 'No se encontraron productos coincidentes con la búsqueda.'
               : 'No hay productos en el catálogo.'}
@@ -287,7 +312,7 @@ export function ProductTable({
         <>
           {/* VISTA MOBILE: Lista compacta tipo tarjeta (igual a StockPage) */}
           <div className="space-y-3 sm:hidden">
-            {productosFiltradosYOrdenados.map((prod) => {
+            {productosPaginados.map((prod) => {
               const nivel = nivelStock(prod.stock_actual, prod.stock_minimo)
               return (
                 <div key={prod.id} className="py-2.5 flex items-center justify-between gap-2">
@@ -439,7 +464,7 @@ export function ProductTable({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                {productosFiltradosYOrdenados.map((prod) => {
+                {productosPaginados.map((prod) => {
                   const nivel = nivelStock(prod.stock_actual, prod.stock_minimo)
                   return (
                     <tr key={prod.id} className="hover:bg-gray-50/80 dark:hover:bg-gray-700/40 transition-colors">
@@ -548,6 +573,37 @@ export function ProductTable({
               </tbody>
             </table>
           </div>
+
+          {totalPaginas > 1 && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/40 px-3.5 py-2 text-xs text-gray-600 dark:text-gray-300">
+              <span className="tabular-nums">
+                Mostrando <strong>{indiceInicio + 1}–{Math.min(indiceInicio + PAGE_SIZE, totalResultados)}</strong> de <strong>{totalResultados}</strong> productos
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={paginaSegura <= 1}
+                  onClick={() => setPaginaActual(Math.max(1, paginaSegura - 1))}
+                >
+                  Anterior
+                </Button>
+                <span className="font-semibold tabular-nums px-1">
+                  Página {paginaSegura} / {totalPaginas}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={paginaSegura >= totalPaginas}
+                  onClick={() => setPaginaActual(Math.min(totalPaginas, paginaSegura + 1))}
+                >
+                  Siguiente
+                </Button>
+              </div>
+            </div>
+          )}
         </>
       )}
 

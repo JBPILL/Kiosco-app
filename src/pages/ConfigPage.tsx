@@ -45,6 +45,7 @@ import { configurarImpresoraSerial, probarImpresoraSerial, isWebSerialSupported,
 import { capacidadesPorDefecto } from '../hooks/useTenantConfig'
 import type { CapacidadesOperativas } from '../types/database'
 import { kioskoPilotStrictScopeActivo } from '../lib/kioskPilotScope'
+import { esCuentaDemo } from '../lib/demoComercios'
 import { actualizarConfiguracionKioscoStrict, cambiarEstadoEmpleadoStrict } from '../lib/tenantConfigClient'
 import toast from 'react-hot-toast'
 
@@ -219,6 +220,10 @@ export function ConfigPage() {
   const handleGuardarKiosco = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!usuario?.kiosco_id || !nombreKiosco.trim()) return
+    if (esCuentaDemo(usuario.email)) {
+      toast.error('Modo Demostración: los datos base del comercio están protegidos.')
+      return
+    }
 
     setGuardandoKiosco(true)
     try {
@@ -365,6 +370,10 @@ export function ConfigPage() {
   const handleCrearUsuario = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!usuario?.kiosco_id || !nuevoNombre.trim()) return
+    if (esCuentaDemo(usuario.email)) {
+      toast.error('Modo Demostración: el alta de usuarios está protegida.')
+      return
+    }
 
     setCreandoUsuario(true)
     try {
@@ -447,6 +456,10 @@ export function ConfigPage() {
   const handleAsignarClave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!usuarioParaClave || !asignarEmail.trim() || !asignarPassword.trim()) return
+    if (esCuentaDemo(usuario?.email)) {
+      toast.error('Modo Demostración: las credenciales de prueba están protegidas.')
+      return
+    }
 
     setGuardandoClave(true)
     try {

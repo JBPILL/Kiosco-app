@@ -1,4 +1,8 @@
-import { BarcodeScannerModal } from '../pos/BarcodeScannerModal'
+import { Suspense, lazy } from 'react'
+
+const BarcodeScannerModal = lazy(() =>
+  import('../pos/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
+)
 
 interface BarcodeCaptureModalProps {
   isOpen: boolean
@@ -12,5 +16,10 @@ export function BarcodeCaptureModal({
   title = 'Escanear Código de Barras',
   ...props
 }: BarcodeCaptureModalProps) {
-  return <BarcodeScannerModal {...props} title={title} />
+  if (!props.isOpen) return null
+  return (
+    <Suspense fallback={null}>
+      <BarcodeScannerModal {...props} title={title} />
+    </Suspense>
+  )
 }

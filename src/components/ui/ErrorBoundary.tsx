@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button } from './Button'
 import { useCartStore } from '../../stores/cartStore'
+import { reportCapturedError } from '../../lib/errorMonitoring'
 
 interface Props {
   children: ReactNode
@@ -33,7 +34,12 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary capturó un error no controlado:', error, errorInfo)
-
+    if (!this.state.esErrorDeVersion) {
+      reportCapturedError(error, {
+        source: 'ErrorBoundary',
+        componentStack: errorInfo?.componentStack,
+      })
+    }
   }
 
   private handleRecargar = () => {
