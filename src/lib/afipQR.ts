@@ -1,4 +1,3 @@
-import QRCode from 'qrcode'
 import {
   buildCanonicalArcaQr,
   type CanonicalCbteAsoc,
@@ -110,6 +109,7 @@ export async function generarImagenQRAFIP(urlOTexto: string, ancho: number = 180
     return ''
   }
   try {
+    const { default: QRCode } = await import('qrcode')
     const dataUrl = await QRCode.toDataURL(urlOTexto, {
       width: ancho,
       margin: 2,

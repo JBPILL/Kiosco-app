@@ -6,12 +6,12 @@ import { MainLayout } from './components/layout/MainLayout'
 import { AppToaster } from './components/ui/Toast'
 import { AlPasoLogo } from './components/ui/AlPasoLogo'
 import { POSPage } from './pages/POSPage'
-import { CajaPage } from './pages/CajaPage'
 import { usePwaStore } from './stores/pwaStore'
 import { SingleInstanceGuard } from './components/ui/SingleInstanceGuard'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 
 // Carga diferida (Code Splitting) para módulos secundarios y administrativos
+const CajaPage = lazy(() => import('./pages/CajaPage').then((m) => ({ default: m.CajaPage })))
 const CatalogoPage = lazy(() => import('./pages/CatalogoPage').then((m) => ({ default: m.CatalogoPage })))
 const PromocionesPage = lazy(() => import('./pages/PromocionesPage').then((m) => ({ default: m.PromocionesPage })))
 const ReportesPage = lazy(() => import('./pages/ReportesPage').then((m) => ({ default: m.ReportesPage })))

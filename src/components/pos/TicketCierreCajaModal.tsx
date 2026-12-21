@@ -5,7 +5,6 @@ import { formatPrecio, formatFecha } from '../../lib/utils'
 import { isWebSerialSupported, imprimirCierreCajaEscPosDirecto } from '../../lib/escposPrinter'
 import { useAuthStore } from '../../stores/authStore'
 import { getWhatsAppReportConfig, formatearAvisoCierreWhatsAppPDF } from '../../lib/whatsappReport'
-import { exportarComprobanteCierrePDF, compartirComprobanteCierreWhatsApp } from '../../lib/pdfCierreUtils'
 import { getAnchoTicketGuardado, guardarAnchoTicket, type AnchoPapelTicket } from '../../lib/ticketPreferences'
 import { BarcodeSvg } from '../../lib/barcodeSvg'
 import { IconExportar } from '../ui/Icons'
@@ -105,6 +104,7 @@ export function TicketCierreCajaModal({ isOpen, onClose, datos }: TicketCierreCa
     try {
       const kioscoId = useAuthStore.getState().usuario?.kiosco_id || useAuthStore.getState().kiosco?.id
       const config = getWhatsAppReportConfig(kioscoId)
+      const { compartirComprobanteCierreWhatsApp } = await import('../../lib/pdfCierreUtils')
       await compartirComprobanteCierreWhatsApp(datos, config.whatsappDueno, anchoPapel)
     } catch (e: any) {
       toast.error('Error al procesar el envío de WhatsApp: ' + (e?.message || 'Error'))
@@ -113,10 +113,11 @@ export function TicketCierreCajaModal({ isOpen, onClose, datos }: TicketCierreCa
     }
   }
 
-  const handleExportarPDF = () => {
+  const handleExportarPDF = async () => {
     if (!datos) return
     setGenerandoPdf(true)
     try {
+      const { exportarComprobanteCierrePDF } = await import('../../lib/pdfCierreUtils')
       const ok = exportarComprobanteCierrePDF(datos, anchoPapel)
       if (ok) {
         toast.success(`Comprobante PDF (${anchoPapel}) descargado`)

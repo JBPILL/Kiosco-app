@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useMemo, memo } from 'react'
 import toast from 'react-hot-toast'
 import type { Producto } from '../../types/database'
 import { formatPrecio } from '../../lib/utils'
@@ -9,9 +9,17 @@ interface FavoritesGridProps {
   onSelect: (producto: Producto) => void
 }
 
-export function FavoritesGrid({ productos, onSelect }: FavoritesGridProps) {
+export const FavoritesGrid = memo(function FavoritesGrid({ productos, onSelect }: FavoritesGridProps) {
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([])
   const itemsTicket = useCartStore((s) => s.items)
+
+  const cantidadesPorProducto = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const it of itemsTicket) {
+      map.set(it.producto.id, it.cantidad)
+    }
+    return map
+  }, [itemsTicket])
 
   // Escuchar evento para enfocar el primer producto de la grilla
   useEffect(() => {
@@ -40,8 +48,7 @@ export function FavoritesGrid({ productos, onSelect }: FavoritesGridProps) {
       return
     }
 
-    const itemEnTicket = itemsTicket.find((it) => it.producto.id === prod.id)
-    const cantEnTicket = itemEnTicket ? itemEnTicket.cantidad : 0
+    const cantEnTicket = cantidadesPorProducto.get(prod.id) || 0
     const tieneStockLimitado = !prod.es_pesable && prod.stock_actual > 0 && prod.stock_actual !== 99999
 
     if (tieneStockLimitado && cantEnTicket >= prod.stock_actual) {
@@ -114,8 +121,7 @@ export function FavoritesGrid({ productos, onSelect }: FavoritesGridProps) {
       {productos.map((prod, index) => {
         const sinStock = prod.stock_actual <= 0
         const stockBajo = prod.stock_actual <= prod.stock_minimo && prod.stock_actual > 0
-        const itemEnTicket = itemsTicket.find((it) => it.producto.id === prod.id)
-        const cantEnTicket = itemEnTicket ? itemEnTicket.cantidad : 0
+        const cantEnTicket = cantidadesPorProducto.get(prod.id) || 0
         const tieneStockLimitado = !prod.es_pesable && prod.stock_actual > 0 && prod.stock_actual !== 99999
         const stockMaxAlcanzado = tieneStockLimitado && cantEnTicket >= prod.stock_actual
         const bloqueado = sinStock || stockMaxAlcanzado
@@ -182,4 +188,4 @@ export function FavoritesGrid({ productos, onSelect }: FavoritesGridProps) {
       })}
     </div>
   )
-}
+})
