@@ -1,10 +1,17 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
 import { Modal } from '../ui/Modal'
 import { AlPasoLogo } from '../ui/AlPasoLogo'
 import { LegalDocumentsModal } from '../legal/LegalDocumentsModal'
 import type { LegalTab } from '../../data/legalDocuments'
+import {
+  DEMO_COMERCIOS,
+  autenticarComercioDemo,
+  esCuentaDemo,
+  type DemoRubroId,
+} from '../../lib/demoComercios'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../stores/authStore'
 import toast from 'react-hot-toast'
@@ -20,6 +27,7 @@ export function LoginScreen() {
   // Estados para solicitar enlace de recuperación
   const [modalRecuperarOpen, setModalRecuperarOpen] = useState(false)
   const [legalTabAbierta, setLegalTabAbierta] = useState<LegalTab | null>(null)
+  const [demoIngresando, setDemoIngresando] = useState<DemoRubroId | null>(null)
   const [emailRecuperar, setEmailRecuperar] = useState('')
   const [enviandoRecuperacion, setEnviandoRecuperacion] = useState(false)
   const [recuperacionEnviada, setRecuperacionEnviada] = useState(false)
@@ -102,6 +110,10 @@ export function LoginScreen() {
       toast.error('Ingresá tu correo electrónico')
       return
     }
+    if (esCuentaDemo(correo)) {
+      toast.error('Las cuentas públicas de demostración tienen su contraseña protegida.')
+      return
+    }
 
     setEnviandoRecuperacion(true)
     try {
@@ -143,6 +155,11 @@ export function LoginScreen() {
 
     setGuardandoNuevaPassword(true)
     try {
+      const currentUser = await supabase.auth.getUser()
+      if (esCuentaDemo(currentUser.data.user?.email)) {
+        toast.error('Las cuentas públicas de demostración no admiten cambio de contraseña.')
+        return
+      }
       const { error: updateError } = await supabase.auth.updateUser({
         password: nuevaPassword,
       })
@@ -310,59 +327,40 @@ export function LoginScreen() {
               {estaBloqueado ? `Bloqueado (${segundosRestantes}s)` : 'Ingresar'}
             </Button>
 
-            {/* Accesos rápidos de demostración */}
+            {/* Accesos rápidos de demostración en 1 clic */}
             <div className="mt-5 pt-4 border-t border-gray-100 dark:border-gray-700/60">
               <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-2 text-center uppercase tracking-wider">
                 Comercios de Demostración
               </p>
               <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('kiosco.don.pedro@gmail.com')
-                    setPassword('DonPedro2026!')
-                  }}
-                  className="p-2 rounded-lg text-left border border-gray-200 dark:border-gray-700 hover:border-indigo-400 dark:hover:border-indigo-600 bg-gray-50/70 hover:bg-indigo-50/50 dark:bg-gray-800/80 dark:hover:bg-indigo-950/30 transition-all text-xs cursor-pointer group"
-                >
-                  <p className="font-bold text-gray-800 dark:text-gray-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">🍬 Kiosco</p>
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">Don Pedro</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('libreria.sol.demo@gmail.com')
-                    setPassword('LibreriaSol2026!')
-                  }}
-                  className="p-2 rounded-lg text-left border border-gray-200 dark:border-gray-700 hover:border-indigo-400 dark:hover:border-indigo-600 bg-gray-50/70 hover:bg-indigo-50/50 dark:bg-gray-800/80 dark:hover:bg-indigo-950/30 transition-all text-xs cursor-pointer group"
-                >
-                  <p className="font-bold text-gray-800 dark:text-gray-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">📚 Librería</p>
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">Papelera Sol</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('veterinaria.huellas.demo@gmail.com')
-                    setPassword('VeterinariaHuellas2026!')
-                  }}
-                  className="p-2 rounded-lg text-left border border-gray-200 dark:border-gray-700 hover:border-indigo-400 dark:hover:border-indigo-600 bg-gray-50/70 hover:bg-indigo-50/50 dark:bg-gray-800/80 dark:hover:bg-indigo-950/30 transition-all text-xs cursor-pointer group"
-                >
-                  <p className="font-bold text-gray-800 dark:text-gray-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">🐾 Veterinaria</p>
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">Pet Shop Huellas</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('bazar.prisma.demo@gmail.com')
-                    setPassword('BazarPrisma2026!')
-                  }}
-                  className="p-2 rounded-lg text-left border border-gray-200 dark:border-gray-700 hover:border-indigo-400 dark:hover:border-indigo-600 bg-gray-50/70 hover:bg-indigo-50/50 dark:bg-gray-800/80 dark:hover:bg-indigo-950/30 transition-all text-xs cursor-pointer group"
-                >
-                  <p className="font-bold text-gray-800 dark:text-gray-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">🍳 Bazar</p>
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">Hogar Prisma</p>
-                </button>
+                {DEMO_COMERCIOS.map((demo) => {
+                  const abriendo = demoIngresando === demo.id
+                  return (
+                    <button
+                      key={demo.id}
+                      type="button"
+                      disabled={estaBloqueado || cargando || demoIngresando !== null}
+                      onClick={async () => {
+                        setDemoIngresando(demo.id)
+                        try {
+                          await autenticarComercioDemo(demo.id, login, cargarSesion)
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : 'No se pudo abrir la demo')
+                        } finally {
+                          setDemoIngresando(null)
+                        }
+                      }}
+                      className="p-2 rounded-lg text-left border border-gray-200 dark:border-gray-700 hover:border-indigo-400 dark:hover:border-indigo-600 bg-gray-50/70 hover:bg-indigo-50/50 dark:bg-gray-800/80 dark:hover:bg-indigo-950/30 transition-all text-xs cursor-pointer group disabled:opacity-50"
+                    >
+                      <p className="font-bold text-gray-800 dark:text-gray-200 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                        {demo.icono} {demo.rubroLabel}
+                      </p>
+                      <p className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                        {abriendo ? 'Ingresando...' : demo.nombreComercio}
+                      </p>
+                    </button>
+                  )
+                })}
               </div>
             </div>
           </form>
@@ -371,6 +369,13 @@ export function LoginScreen() {
         <div className="text-center text-xs text-gray-400 dark:text-gray-500 mt-5 space-y-1.5">
           <p>AlPaso POS v1.0 · Sistema de gestión para kioscos y comercios</p>
           <p className="text-[11px] flex items-center justify-center flex-wrap gap-x-2 gap-y-1">
+            <Link
+              to="/promo"
+              className="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold"
+            >
+              Conocer funciones y planes
+            </Link>
+            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => setLegalTabAbierta('terminos')}

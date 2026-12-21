@@ -23,6 +23,16 @@ const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => (
 const SoportePage = lazy(() => import('./pages/SoportePage').then((m) => ({ default: m.SoportePage })))
 const ElectronicaPage = lazy(() => import('./pages/ElectronicaPage').then((m) => ({ default: m.ElectronicaPage })))
 const LegalPublicPage = lazy(() => import('./pages/LegalPublicPage').then((m) => ({ default: m.LegalPublicPage })))
+const LandingPage = lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })))
+
+function esPwaInstaladaStandalone(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches
+  } catch {
+    return false
+  }
+}
 
 function PageLoadingFallback() {
   return (
@@ -93,6 +103,12 @@ function App() {
         {!usuario ? (
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
+              <Route
+                path="/"
+                element={esPwaInstaladaStandalone() ? <LoginScreen /> : <LandingPage />}
+              />
+              <Route path="/promo" element={<LandingPage />} />
+              <Route path="/ingresar" element={<LoginScreen />} />
               <Route path="/terminos" element={<LegalPublicPage tipo="terminos" />} />
               <Route path="/privacidad" element={<LegalPublicPage tipo="privacidad" />} />
               <Route path="*" element={<LoginScreen />} />

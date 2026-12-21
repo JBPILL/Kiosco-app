@@ -4,16 +4,19 @@ import { Outlet, NavLink } from 'react-router-dom'
 import { Sidebar } from '../ui/Sidebar'
 import { AlPasoLogo } from '../ui/AlPasoLogo'
 import { ThemeToggle } from '../ui/ThemeToggle'
+import { DemoModeBanner } from '../demo/DemoModeBanner'
 import { useAuthStore } from '../../stores/authStore'
 import { useConfigAdminStore, formatearLinkWhatsApp } from '../../stores/configAdminStore'
 import { useOfflineSyncStore } from '../../stores/offlineSyncStore'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { formatPrecio } from '../../lib/utils'
 import { kioskoPilotStrictScopeActivo } from '../../lib/kioskPilotScope'
+import { crearAdhesionSuscripcionMP, mpSuscripcionesAutomaticasActivas } from '../../lib/mpSubscriptionClient'
 import toast from 'react-hot-toast'
 
 export function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [iniciandoMp, setIniciandoMp] = useState(false)
   const isOnline = useOnlineStatus()
   const { usuario, kiosco, suscripcion, diasRestantes, logout } = useAuthStore()
   const { config: configAdmin, cargarConfig: cargarConfigAdmin } = useConfigAdminStore()
@@ -169,6 +172,26 @@ export function MainLayout() {
           )}
 
           <div className="pt-1 space-y-2.5">
+            {mpSuscripcionesAutomaticasActivas() && (
+              <button
+                type="button"
+                disabled={iniciandoMp}
+                onClick={async () => {
+                  setIniciandoMp(true)
+                  try {
+                    const { initPoint } = await crearAdhesionSuscripcionMP()
+                    window.location.assign(initPoint)
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'No se pudo conectar con Mercado Pago')
+                  } finally {
+                    setIniciandoMp(false)
+                  }
+                }}
+                className="block w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 font-semibold text-sm transition-colors text-white text-center shadow-md cursor-pointer"
+              >
+                {iniciandoMp ? 'Conectando con Mercado Pago...' : 'Pagar / Adherir con Mercado Pago'}
+              </button>
+            )}
             {linkWhatsApp ? (
               <a
                 href={linkWhatsApp}
@@ -201,6 +224,7 @@ export function MainLayout() {
 
       {/* Contenido principal */}
       <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-gray-50 dark:bg-gray-900">
+        <DemoModeBanner />
         {/* Header mobile adaptado a la Dynamic Island / notch de iPhone con color de fondo idéntico al de la computadora */}
         <header className="lg:hidden flex flex-wrap gap-2 items-center justify-between px-3 pt-[max(12px,env(safe-area-inset-top))] pb-3 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700/80 shadow-xs flex-shrink-0 z-20">
           <div className="flex items-center gap-2 sm:gap-2.5">

@@ -6,6 +6,8 @@ import type { PagoSuscripcion, Suscripcion } from '../../types/database'
 import type { ConfiguracionAdmin } from '../../stores/configAdminStore'
 import { formatearLinkWhatsApp } from '../../stores/configAdminStore'
 import { formatPrecio, formatFechaCorta } from '../../lib/utils'
+import { crearAdhesionSuscripcionMP, mpSuscripcionesAutomaticasActivas } from '../../lib/mpSubscriptionClient'
+import toast from 'react-hot-toast'
 import { ArrowUpRight, CalendarDays, Clock3, CreditCard, ReceiptText, ShieldCheck, Wallet } from './ConfigIcons'
 
 interface Snapshot {
@@ -33,6 +35,21 @@ export function SubscriptionSection({ recargaTrigger = 0 }: { recargaTrigger?: n
   const [response, setResponse] = useState<{ identity: string; value: Snapshot } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [iniciandoMp, setIniciandoMp] = useState(false)
+  const mpAutoEnabled = mpSuscripcionesAutomaticasActivas()
+
+  const handleAdherirMp = async () => {
+    if (iniciandoMp) return
+    setIniciandoMp(true)
+    try {
+      const { initPoint } = await crearAdhesionSuscripcionMP()
+      window.location.assign(initPoint)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo iniciar la suscripción con Mercado Pago')
+    } finally {
+      setIniciandoMp(false)
+    }
+  }
   useEffect(() => {
     let vigente = true
     setResponse(null); setError(null)
@@ -103,6 +120,17 @@ export function SubscriptionSection({ recargaTrigger = 0 }: { recargaTrigger?: n
           <div className="mb-4 flex items-center gap-2.5"><Wallet size={18} aria-hidden="true" className="text-indigo-500 dark:text-indigo-300" /><h3 id="subscription-renewal-heading" className="text-sm font-bold text-gray-900 dark:text-gray-100">Regularización</h3></div>
           <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">La renovación se confirma por administración después de verificar el pago manual.</p>
           {bankDetails.length > 0 && <dl className="mt-4 space-y-3 rounded-xl bg-gray-50 p-4 dark:bg-gray-900/30">{bankDetails.map(([label,value]) => <div key={label}><dt className="text-[11px] font-medium text-gray-500 dark:text-gray-400">{label}</dt><dd className="mt-0.5 break-all text-sm font-semibold text-gray-900 dark:text-gray-100">{value}</dd></div>)}</dl>}
+          {mpAutoEnabled && sub?.plan && sub.plan.precio_mensual > 0 && (
+            <button
+              type="button"
+              disabled={iniciandoMp}
+              onClick={() => void handleAdherirMp()}
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50/90 px-4 py-3 text-sm font-bold text-indigo-800 transition hover:bg-indigo-100 disabled:opacity-50 cursor-pointer dark:border-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200"
+            >
+              {iniciandoMp ? 'Conectando con Mercado Pago...' : 'Adherir débito automático con Mercado Pago'}
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </button>
+          )}
           {contact?.whatsapp_soporte ? <a className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500" href={formatearLinkWhatsApp(contact.whatsapp_soporte, contact.mensaje_soporte)} target="_blank" rel="noopener noreferrer">Contactar administración<ArrowUpRight size={16} aria-hidden="true" /></a>
             : <p className="mt-4 rounded-xl border border-dashed border-gray-200 p-3 text-xs leading-relaxed text-gray-500 dark:border-gray-600 dark:text-gray-400">Solicitá las instrucciones de pago a administración.</p>}
         </section>
