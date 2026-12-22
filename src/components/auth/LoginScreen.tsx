@@ -155,9 +155,8 @@ export function LoginScreen() {
 
     setGuardandoNuevaPassword(true)
     try {
-      const currentUser = await supabase.auth.getUser()
-      if (esCuentaDemo(currentUser.data.user?.email)) {
-        toast.error('Las cuentas públicas de demostración no admiten cambio de contraseña.')
+      if (esCuentaDemo()) {
+        toast.error('El modo demostración sin cuenta no admite cambio de contraseña.')
         return
       }
       const { error: updateError } = await supabase.auth.updateUser({
@@ -327,10 +326,13 @@ export function LoginScreen() {
               {estaBloqueado ? `Bloqueado (${segundosRestantes}s)` : 'Ingresar'}
             </Button>
 
-            {/* Accesos rápidos de demostración en 1 clic */}
+            {/* Accesos rápidos de demostración sin cuenta en 1 clic */}
             <div className="mt-5 pt-4 border-t border-gray-100 dark:border-gray-700/60">
-              <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-2 text-center uppercase tracking-wider">
-                Comercios de Demostración
+              <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-0.5 text-center uppercase tracking-wider">
+                Perfiles de Demostración (Sin Cuenta)
+              </p>
+              <p className="text-[10px] text-gray-400 dark:text-gray-500 mb-2 text-center">
+                Probá todas las funciones · Al cerrar la pestaña se borran los datos
               </p>
               <div className="grid grid-cols-2 gap-1.5">
                 {DEMO_COMERCIOS.map((demo) => {
@@ -343,7 +345,7 @@ export function LoginScreen() {
                       onClick={async () => {
                         setDemoIngresando(demo.id)
                         try {
-                          await autenticarComercioDemo(demo.id, login, cargarSesion)
+                          await autenticarComercioDemo(demo.id, cargarSesion)
                         } catch (err) {
                           toast.error(err instanceof Error ? err.message : 'No se pudo abrir la demo')
                         } finally {

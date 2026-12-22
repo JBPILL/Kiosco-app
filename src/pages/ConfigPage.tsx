@@ -220,10 +220,6 @@ export function ConfigPage() {
   const handleGuardarKiosco = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!usuario?.kiosco_id || !nombreKiosco.trim()) return
-    if (esCuentaDemo(usuario.email)) {
-      toast.error('Modo Demostración: los datos base del comercio están protegidos.')
-      return
-    }
 
     setGuardandoKiosco(true)
     try {
@@ -370,8 +366,8 @@ export function ConfigPage() {
   const handleCrearUsuario = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!usuario?.kiosco_id || !nuevoNombre.trim()) return
-    if (esCuentaDemo(usuario.email)) {
-      toast.error('Modo Demostración: el alta de usuarios está protegida.')
+    if (esCuentaDemo(usuario.kiosco_id)) {
+      toast.error('Modo Demostración sin cuenta: el alta de usuarios reales está deshabilitada.')
       return
     }
 
@@ -456,8 +452,8 @@ export function ConfigPage() {
   const handleAsignarClave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!usuarioParaClave || !asignarEmail.trim() || !asignarPassword.trim()) return
-    if (esCuentaDemo(usuario?.email)) {
-      toast.error('Modo Demostración: las credenciales de prueba están protegidas.')
+    if (esCuentaDemo(usuario?.kiosco_id)) {
+      toast.error('Modo Demostración sin cuenta: la gestión de contraseñas reales está deshabilitada.')
       return
     }
 

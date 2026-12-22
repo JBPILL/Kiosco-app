@@ -190,7 +190,6 @@ const FAQ_COMERCIAL = [
 
 export function LandingPage() {
   const navigate = useNavigate()
-  const login = useAuthStore((s) => s.login)
   const cargarSesion = useAuthStore((s) => s.cargarSesion)
   const [demoCargando, setDemoCargando] = useState<DemoRubroId | null>(null)
   const [featureActivaIdx, setFeatureActivaIdx] = useState(0)
@@ -204,7 +203,8 @@ export function LandingPage() {
     if (demoCargando) return
     setDemoCargando(demoId)
     try {
-      await autenticarComercioDemo(demoId, login, cargarSesion)
+      await autenticarComercioDemo(demoId, cargarSesion)
+      navigate('/')
     } catch (err) {
       toast.error(
         err instanceof Error
@@ -472,7 +472,7 @@ export function LandingPage() {
                 Elegí tu rubro y probá el sistema <em className="alpaso-landing-accent">ahora mismo</em>
               </h2>
               <p className="text-sm sm:text-base text-[#4b5563]">
-                Sin crear cuenta ni poner tarjeta. Entrás directo con productos, precios y caja abierta para probar cómo se siente vender con AlPaso POS.
+                Sin usuario, sin contraseña visible ni tarjeta. Entrás directo con productos, precios y caja abierta para cobrar, crear artículos o probar aumentos en %; al cerrar la pestaña o ventana, tus datos de prueba se borran solos.
               </p>
             </div>
 
