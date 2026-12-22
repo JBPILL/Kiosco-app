@@ -45,6 +45,25 @@ export function CartPanel({ onCobrar }: CartPanelProps) {
   } = useCartStore()
 
   const [modalAjusteOpen, setModalAjusteOpen] = useState(false)
+  const [confirmandoVaciar, setConfirmandoVaciar] = useState(false)
+  const [tabConfirmandoCierre, setTabConfirmandoCierre] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!confirmandoVaciar) return
+    const timer = setTimeout(() => setConfirmandoVaciar(false), 4000)
+    return () => clearTimeout(timer)
+  }, [confirmandoVaciar])
+
+  useEffect(() => {
+    if (!tabConfirmandoCierre) return
+    const timer = setTimeout(() => setTabConfirmandoCierre(null), 4000)
+    return () => clearTimeout(timer)
+  }, [tabConfirmandoCierre])
+
+  useEffect(() => {
+    setConfirmandoVaciar(false)
+    setTabConfirmandoCierre(null)
+  }, [tabActivaId, items.length])
 
   // Formulario de ajuste
   const [esDescuento, setEsDescuento] = useState(true)
@@ -672,12 +691,22 @@ export function CartPanel({ onCobrar }: CartPanelProps) {
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation()
+                    if (cant > 0 && tabConfirmandoCierre !== tab.id) {
+                      setTabConfirmandoCierre(tab.id)
+                      toast('Tocá ✕ otra vez para descartar esta pestaña con productos', { duration: 2500 })
+                      return
+                    }
+                    setTabConfirmandoCierre(null)
                     cerrarTab(tab.id)
                   }}
-                  className="text-gray-400 hover:text-red-500 dark:hover:text-red-400 text-xs px-0.5 ml-0.5"
-                  title="Cerrar pestaña"
+                  className={`text-xs px-1 ml-0.5 rounded transition-colors cursor-pointer ${
+                    tabConfirmandoCierre === tab.id
+                      ? 'bg-red-600 text-white font-bold'
+                      : 'text-gray-400 hover:text-red-500 dark:hover:text-red-400'
+                  }`}
+                  title={tabConfirmandoCierre === tab.id ? 'Confirmar cierre de pestaña' : 'Cerrar pestaña'}
                 >
-                  ✕
+                  {tabConfirmandoCierre === tab.id ? '¿✕?' : '✕'}
                 </button>
               )}
             </div>
@@ -713,16 +742,24 @@ export function CartPanel({ onCobrar }: CartPanelProps) {
             </button>
             <span className="text-gray-300 dark:text-gray-600 select-none">·</span>
             <button
+              type="button"
               onClick={() => {
-                if (items.length <= 1 || window.confirm(`¿Estás seguro de vaciar el ticket (${items.length} artículos)?`)) {
-                  vaciarCarrito()
-                  toast('Ticket vaciado', { duration: 2000 })
+                if (!confirmandoVaciar) {
+                  setConfirmandoVaciar(true)
+                  return
                 }
+                setConfirmandoVaciar(false)
+                vaciarCarrito()
+                toast('Ticket vaciado', { duration: 2000 })
               }}
-              className="text-red-500 dark:text-red-400 hover:text-red-600 font-medium cursor-pointer transition-colors"
-              title="Vaciar ticket completo"
+              className={`font-semibold cursor-pointer transition-all rounded-md px-1.5 py-0.5 ${
+                confirmandoVaciar
+                  ? 'bg-red-600 text-white hover:bg-red-700'
+                  : 'text-red-500 dark:text-red-400 hover:text-red-600'
+              }`}
+              title={confirmandoVaciar ? 'Hacé clic nuevamente para vaciar el ticket' : 'Vaciar ticket completo'}
             >
-              Vaciar
+              {confirmandoVaciar ? '¿Confirmar vaciar?' : 'Vaciar'}
             </button>
           </div>
         )}

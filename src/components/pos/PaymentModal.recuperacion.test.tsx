@@ -98,3 +98,30 @@ it('un error conserva el ticket y no cae en escrituras separadas ni emisión fis
   expect(mocks.factura).not.toHaveBeenCalled()
   expect(onClose).not.toHaveBeenCalled()
 })
+
+it('bloquea Confirmar y Cobrar en efectivo hasta ingresar monto o tocar Paga justo, y pide verificación en medios digitales', async () => {
+  mocks.guardado = false
+  mocks.rol = 'DUEÑO'
+  render(<PaymentModal isOpen onClose={vi.fn()} onVentaCompletada={vi.fn()} />)
+
+  const botonCobrar = screen.getByRole('button', { name: 'Confirmar y Cobrar' }) as HTMLButtonElement
+  // 1. Al abrir en Efectivo sin cargar monto: bloqueado para evitar cobro por clic de más
+  expect(botonCobrar.disabled).toBe(true)
+  expect(screen.getByRole('status').textContent).toContain('Ingresá con cuánto paga el cliente')
+
+  // 2. Monto insuficiente mantiene bloqueado
+  const inputPagaCon = screen.getByPlaceholderText(/Ingresá monto o tocá/i)
+  fireEvent.change(inputPagaCon, { target: { value: '50' } })
+  expect(botonCobrar.disabled).toBe(true)
+
+  // 3. Tocando "Paga justo" habilita Confirmar y Cobrar
+  fireEvent.click(screen.getByRole('button', { name: 'Paga justo' }))
+  expect(botonCobrar.disabled).toBe(false)
+
+  // 4. Cambiando a Mercado Pago exige tildar verificación del cobro
+  fireEvent.click(screen.getByRole('button', { name: 'Mercado Pago' }))
+  expect(botonCobrar.disabled).toBe(true)
+  const checkDigital = screen.getByRole('checkbox')
+  fireEvent.click(checkDigital)
+  expect(botonCobrar.disabled).toBe(false)
+})

@@ -159,6 +159,10 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
     })
   }
 
+  // Confirmación explícita para medios digitales (evita cobro por clic de más sin verificar acreditación)
+  const [pagoDigitalVerificado, setPagoDigitalVerificado] = useState(false)
+  const [clienteFiadoConfirmado, setClienteFiadoConfirmado] = useState(false)
+
   useEffect(() => {
     if (isOpen) {
       cargarClientes()
@@ -168,8 +172,15 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
       setMedioPago('EFECTIVO')
       setPagaCon('')
       setReferencia('')
+      setPagoDigitalVerificado(false)
+      setClienteFiadoConfirmado(false)
     }
   }, [isOpen, cargarClientes, cargarConfiguracion])
+
+  useEffect(() => {
+    setPagoDigitalVerificado(false)
+    setClienteFiadoConfirmado(false)
+  }, [medioPago, esPagoMixto, clienteSeleccionadoId])
 
   // Emisión fiscal: siempre inicia en false para control manual total del cajero
   useEffect(() => {
@@ -233,9 +244,11 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
     }
   }, [clienteSeleccionado])
 
-  const pagaConNum = parseInt(pagaCon, 10) || 0
-  const vuelto = !esPagoMixto && medioPago === 'EFECTIVO' && pagaCon
-    ? Math.max(0, pagaConNum - Math.round(total))
+  const pagaConIngresado = pagaCon.trim() !== ''
+  const pagaConNum = pagaConIngresado ? (parseInt(pagaCon, 10) || 0) : 0
+  const totalRedondeado = Math.round(total)
+  const vuelto = !esPagoMixto && medioPago === 'EFECTIVO' && pagaConIngresado
+    ? Math.max(0, pagaConNum - totalRedondeado)
     : 0
 
   const handlePagaConChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -244,16 +257,21 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
     setPagaCon(soloEnteros)
   }
 
+  const requiereVerificacionDigital = !esPagoMixto && (medioPago === 'MERCADOPAGO' || medioPago === 'TRANSFERENCIA' || medioPago === 'TARJETA')
+  const efectivoValido = totalRedondeado === 0
+    ? pagaConIngresado
+    : (pagaConIngresado && pagaConNum >= totalRedondeado)
+
   const puedeConfirmar = esPagoMixto
-    ? totalPagosMixtos === Math.round(total) &&
+    ? totalPagosMixtos === totalRedondeado &&
       pagosMixtos.length > 0 &&
       pagosMixtos.every((p) => p.monto > 0) &&
-      (!tieneCuentaCorrienteEnMixto || !!clienteSeleccionadoId)
+      (!tieneCuentaCorrienteEnMixto || (!!clienteSeleccionadoId && clienteFiadoConfirmado))
     : medioPago === 'EFECTIVO'
-    ? (pagaCon === '' || pagaConNum >= total)
+    ? efectivoValido
     : medioPago === 'CUENTA_CORRIENTE'
-    ? !!clienteSeleccionadoId
-    : true
+    ? !!clienteSeleccionadoId && clienteFiadoConfirmado
+    : pagoDigitalVerificado
 
   const confirmarVenta = async () => {
     if (procesandoRef.current || (!cobroGuardado && (!puedeConfirmar || politicaNoDisponible || faltaCheckoutSeguro || (requierePinSupervisor && esperaPin > 0)))) return
@@ -1450,7 +1468,7 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
             {!esPagoMixto && medioPago === 'EFECTIVO' && (
               <div className="adaptive-modal-card adaptive-modal-stack rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/50">
                 <Input
-                  label="¿Con cuánto paga el cliente?"
+                  label="¿Con cuánto paga el cliente? *"
                   type="text"
                   inputMode="numeric"
                   pattern="[0-9]*"
@@ -1462,7 +1480,7 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                       confirmarVenta()
                     }
                   }}
-                  placeholder={`Monto exacto: ${formatPrecio(total)} (o ingresá billete)`}
+                  placeholder={`Ingresá monto o tocá "Paga justo" (${formatPrecio(total)})`}
                   autoFocus={typeof window !== 'undefined' && window.innerWidth >= 1024}
                 />
 
@@ -1492,36 +1510,39 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                   </button>
                 </div>
 
-                {/* Indicador de cobro exacto rápido */}
-                {pagaCon === '' && (
-                  <div className="text-center py-2 px-3 rounded-xl border bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/60 text-xs text-blue-700 dark:text-blue-300">
-                    Cobro exacto sin vuelto — Presioná <strong>Enter</strong> o <strong>Confirmar y Cobrar</strong>.
+                {/* Aviso obligatorio para evitar cobro accidental sin ingresar monto */}
+                {!pagaConIngresado && (
+                  <div
+                    role="status"
+                    className="text-center py-2 px-3 rounded-xl border bg-amber-50/90 dark:bg-amber-950/50 border-amber-300 dark:border-amber-500/70 text-xs font-medium text-amber-900 dark:text-amber-100"
+                  >
+                    Ingresá con cuánto paga el cliente o tocá <strong>Paga justo</strong> para habilitar el cobro.
                   </div>
                 )}
 
                 {/* Vuelto proporcionado y legible */}
-                {pagaConNum > 0 && (
+                {pagaConIngresado && (
                   <div className={`text-center py-2 px-3 rounded-xl border ${
-                    pagaConNum >= total
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
-                      : 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800'
+                    pagaConNum >= totalRedondeado
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700'
+                      : 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-700'
                   }`}>
-                    {pagaConNum >= total ? (
+                    {pagaConNum >= totalRedondeado ? (
                       <>
-                        <p className="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-300 font-bold">
-                          Su Vuelto a Entregar:
+                        <p className="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-200 font-bold">
+                          {vuelto === 0 ? 'Cobro exacto (sin vuelto)' : 'Su Vuelto a Entregar:'}
                         </p>
-                        <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+                        <p className="text-2xl font-black text-emerald-600 dark:text-emerald-300 tabular-nums mt-0.5">
                           {formatPrecio(vuelto)}
                         </p>
                       </>
                     ) : (
                       <>
-                        <p className="text-[11px] uppercase tracking-wider text-red-700 dark:text-red-300 font-bold">
+                        <p className="text-[11px] uppercase tracking-wider text-red-700 dark:text-red-200 font-bold">
                           Falta dinero para cubrir el total:
                         </p>
-                        <p className="text-xl font-bold text-red-600 dark:text-red-400 tabular-nums mt-0.5">
-                          Faltan {formatPrecio(total - pagaConNum)}
+                        <p className="text-xl font-bold text-red-600 dark:text-red-300 tabular-nums mt-0.5">
+                          Faltan {formatPrecio(totalRedondeado - pagaConNum)}
                         </p>
                       </>
                     )}
@@ -1649,12 +1670,24 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                           </div>
                         )}
                     </div>
+
+                    <label className="mt-2 flex items-center gap-2 p-2 rounded-xl border border-amber-300 dark:border-amber-500/70 bg-amber-50/90 dark:bg-amber-950/45 text-xs font-semibold text-amber-950 dark:text-amber-100 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={clienteFiadoConfirmado}
+                        onChange={(e) => setClienteFiadoConfirmado(e.target.checked)}
+                        className="w-4 h-4 rounded accent-amber-600 cursor-pointer"
+                      />
+                      <span>
+                        Confirmo cargar esta deuda en la cuenta de <strong>{clienteSeleccionado.nombre}</strong>
+                      </span>
+                    </label>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Otros medios o Pago Mixto: referencia opcional */}
+            {/* Otros medios o Pago Mixto: referencia opcional + verificación de pago */}
             {((!esPagoMixto && medioPago !== 'EFECTIVO') || esPagoMixto) && (
               <div className="adaptive-modal-card adaptive-modal-stack rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/50">
                 <Input
@@ -1669,11 +1702,19 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                     }
                   }}
                 />
-                {!esPagoMixto && medioPago !== 'CUENTA_CORRIENTE' && (
-                  <p className="adaptive-modal-help text-xs text-gray-500 dark:text-gray-400">
-                    Cobro por <strong>{MEDIOS_PAGO.find((m) => m.valor === medioPago)?.label}</strong> por un total de{' '}
-                    <strong className="tabular-nums">{formatPrecio(total)}</strong>.
-                  </p>
+                {requiereVerificacionDigital && (
+                  <label className="flex items-center gap-2.5 p-2.5 rounded-xl border border-indigo-300 dark:border-indigo-400/80 bg-indigo-50/85 dark:bg-indigo-900/60 text-xs font-semibold text-indigo-950 dark:text-indigo-50 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={pagoDigitalVerificado}
+                      onChange={(e) => setPagoDigitalVerificado(e.target.checked)}
+                      className="w-4 h-4 rounded accent-indigo-600 cursor-pointer shrink-0"
+                    />
+                    <span>
+                      Verifiqué el cobro por <strong>{MEDIOS_PAGO.find((m) => m.valor === medioPago)?.label}</strong> por{' '}
+                      <strong className="tabular-nums">{formatPrecio(total)}</strong>
+                    </span>
+                  </label>
                 )}
               </div>
             )}

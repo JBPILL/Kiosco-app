@@ -78,6 +78,8 @@ export function CajaPage() {
   const [modalArqueoOpen, setModalArqueoOpen] = useState(false)
   const [efectivoContado, setEfectivoContado] = useState('')
   const [cerrando, setCerrando] = useState(false)
+  const [confirmandoCierre, setConfirmandoCierre] = useState(false)
+  const [confirmandoMovimiento, setConfirmandoMovimiento] = useState(false)
   const [modoCiego, setModoCiego] = useState(!esDueno && arqueoCiegoObligatorio)
   const [mostrarDesgloseBilletes, setMostrarDesgloseBilletes] = useState(false)
   const [desgloseBilletes, setDesgloseBilletes] = useState<Record<number, number>>({
@@ -193,6 +195,7 @@ export function CajaPage() {
       100: 0,
       50: 0,
     })
+    setConfirmandoCierre(false)
     setModalArqueoOpen(true)
   }
 
@@ -210,6 +213,11 @@ export function CajaPage() {
 
   const handleConfirmarCierre = async () => {
     if (cerrando) return
+    if (!confirmandoCierre) {
+      setConfirmandoCierre(true)
+      return
+    }
+    setConfirmandoCierre(false)
     setCerrando(true)
     const kiosco = useAuthStore.getState().kiosco
 
@@ -393,6 +401,7 @@ export function CajaPage() {
     setMotivoMovimiento(tipo === 'INGRESO' ? 'REPOSICION_CAMBIO' : 'PROVEEDOR')
     setMontoMovimiento('')
     setDescripcionMovimiento('')
+    setConfirmandoMovimiento(false)
     setModalMovimientoOpen(true)
   }
 
@@ -400,6 +409,12 @@ export function CajaPage() {
     e.preventDefault()
     const monto = parseFloat(montoMovimiento) || 0
     if (monto <= 0) return
+
+    if (!confirmandoMovimiento) {
+      setConfirmandoMovimiento(true)
+      return
+    }
+    setConfirmandoMovimiento(false)
 
     if (tipoMovimiento === 'EGRESO') {
       const efectivoDisponible = resumenActivo?.efectivo_esperado_en_caja ?? (sesionActiva?.monto_inicial || 0)
@@ -836,7 +851,11 @@ export function CajaPage() {
               onClick={handleConfirmarCierre}
               className="order-1 sm:order-2 sm:w-2/3"
             >
-              {modoCiegoEfectivo ? 'Finalizar y Cerrar Turno' : 'Confirmar Cierre de Caja'}
+              {confirmandoCierre
+                ? `¿Confirmar cierre con ${formatPrecio(contadoNum)} declarados?`
+                : modoCiegoEfectivo
+                ? 'Finalizar y Cerrar Turno'
+                : 'Confirmar Cierre de Caja'}
             </Button>
           </div>
         }
@@ -993,7 +1012,10 @@ export function CajaPage() {
                 step="100"
                 placeholder="0"
                 value={efectivoContado}
-                onChange={(e) => setEfectivoContado(e.target.value)}
+                onChange={(e) => {
+                  setEfectivoContado(e.target.value)
+                  setConfirmandoCierre(false)
+                }}
                 required
                 autoFocus
                 className="adaptive-keep-padding w-full px-3.5 py-2 bg-transparent text-gray-900 dark:text-gray-100 text-xl sm:text-2xl font-black tracking-tight outline-none placeholder:text-gray-300 dark:placeholder:text-gray-600 tabular-nums"
@@ -1102,16 +1124,16 @@ export function CajaPage() {
             <Button
               type="submit"
               form="form-movimiento-caja"
-              variant={tipoMovimiento === 'INGRESO' ? 'primary' : 'danger'}
+              variant={tipoMovimiento === 'INGRESO' ? 'success' : 'danger'}
               loading={guardandoMovimiento}
               disabled={!montoMovimiento || parseFloat(montoMovimiento) <= 0}
-              className={`order-1 sm:order-2 sm:w-2/3 py-2.5 text-sm font-bold shadow-sm ${
-                tipoMovimiento === 'INGRESO'
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-red-600 hover:bg-red-700 text-white'
-              }`}
+              className="order-1 sm:order-2 sm:w-2/3 py-2.5 text-sm font-bold shadow-sm"
             >
-              {tipoMovimiento === 'INGRESO' ? 'Confirmar Entrada de Dinero' : 'Confirmar Salida de Dinero'}
+              {confirmandoMovimiento
+                ? `¿Confirmar ${tipoMovimiento === 'INGRESO' ? 'entrada' : 'salida'} de ${formatPrecio(parseFloat(montoMovimiento) || 0)}?`
+                : tipoMovimiento === 'INGRESO'
+                ? 'Confirmar Entrada de Dinero'
+                : 'Confirmar Salida de Dinero'}
             </Button>
           </div>
         }
@@ -1229,7 +1251,10 @@ export function CajaPage() {
                 step="any"
                 placeholder="0"
                 value={montoMovimiento}
-                onChange={(e) => setMontoMovimiento(e.target.value)}
+                onChange={(e) => {
+                  setMontoMovimiento(e.target.value)
+                  setConfirmandoMovimiento(false)
+                }}
                 required
                 autoFocus
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl border-2 border-indigo-300 dark:border-indigo-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-xl font-black tracking-tight focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all placeholder:text-gray-300"
@@ -1242,7 +1267,10 @@ export function CajaPage() {
                 <button
                   key={m}
                   type="button"
-                  onClick={() => setMontoMovimiento(m.toString())}
+                  onClick={() => {
+                    setMontoMovimiento(m.toString())
+                    setConfirmandoMovimiento(false)
+                  }}
                   className={`w-full py-2 px-1 text-xs font-bold rounded-xl border-2 transition-all cursor-pointer text-center select-none active:scale-95 ${
                     parseFloat(montoMovimiento) === m
                       ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shadow-xs ring-1 ring-indigo-500/40'

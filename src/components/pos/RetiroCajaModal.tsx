@@ -39,17 +39,23 @@ export function RetiroCajaModal({ isOpen, onClose }: RetiroCajaModalProps) {
   const [motivo, setMotivo] = useState<MotivoMovimientoCaja>('PROVEEDOR')
   const [descripcion, setDescripcion] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [confirmandoRetiro, setConfirmandoRetiro] = useState(false)
 
   useEffect(() => {
     if (isOpen) {
       setMonto('')
       setMotivo('PROVEEDOR')
       setDescripcion('')
+      setConfirmandoRetiro(false)
       if (sesionActiva?.id) {
         cargarResumenSesion(sesionActiva.id)
       }
     }
   }, [isOpen, sesionActiva?.id, cargarResumenSesion])
+
+  useEffect(() => {
+    setConfirmandoRetiro(false)
+  }, [monto, motivo])
 
   const montoNum = parseFloat(monto) || 0
   const efectivoEnCaja = resumenActivo?.efectivo_esperado_en_caja ?? (sesionActiva?.monto_inicial || 0)
@@ -72,6 +78,11 @@ export function RetiroCajaModal({ isOpen, onClose }: RetiroCajaModalProps) {
           ? 'El monto solicitado supera el efectivo disponible en caja'
           : `El monto supera el efectivo en caja (${formatPrecio(efectivoEnCaja)})`
       )
+      return
+    }
+
+    if (!confirmandoRetiro) {
+      setConfirmandoRetiro(true)
       return
     }
 
@@ -239,7 +250,9 @@ export function RetiroCajaModal({ isOpen, onClose }: RetiroCajaModalProps) {
               loading={guardando}
               disabled={montoNum <= 0 || montoNum > efectivoEnCaja}
             >
-              Confirmar Retiro
+              {confirmandoRetiro
+                ? `¿Confirmar extracción de ${formatPrecio(montoNum)}?`
+                : 'Confirmar Retiro'}
             </Button>
           </div>
         </form>
