@@ -1,83 +1,125 @@
 /* ==========================================================================
    Estilos exclusivos de la Landing Comercial Pública (.alpaso-landing)
-   Aísla la landing de la paleta crema interior del POS para lograr alto
-   contraste blanco puro (#ffffff), bandas oscuras navy-carmesí y acento #EE3243.
+   Inspiración visual: Plantillas SaaS modernas de Canva + SaaS Argentina
+   (Mesh gradients vibrantes, Bento Cards multicolor por rubro, chips
+   flotantes 3D alrededor del mockup, tipografía limpia y contraste puro).
    ========================================================================== */
 
 .alpaso-landing {
   --lp-red: #ee3243;
   --lp-red-dark: #c41c2c;
   --lp-red-light: #fef2f2;
-  --lp-red-ring: rgba(238, 50, 67, 0.13);
+  --lp-red-ring: rgba(238, 50, 67, 0.16);
+  --lp-violet: #6d28d9;
+  --lp-cyan: #0891b2;
+  --lp-emerald: #059669;
+  --lp-amber: #d97706;
   --lp-white: #ffffff;
-  --lp-surface: #f9fafb;
-  --lp-surface-2: #f3f4f6;
-  --lp-text: #111827;
-  --lp-text-muted: #4b5563;
-  --lp-text-light: #9ca3af;
-  --lp-border: #e5e7eb;
-  --lp-border-strong: #d1d5db;
-  --lp-dark: #0f172a;
-  --lp-dark-2: #1e293b;
-  --lp-footer: #0a0f1e;
-  --lp-grad-dark: linear-gradient(160deg, #0f172a 0%, #1a1a3e 60%, #1e0a0e 100%);
-  --lp-grad-btn: linear-gradient(120deg, #2d172a 0%, #1a1a3e 60%, #1e0a0e 100%);
+  --lp-surface: #f8fafc;
+  --lp-surface-2: #f1f5f9;
+  --lp-text: #0f172a;
+  --lp-text-muted: #475569;
+  --lp-text-light: #94a3b8;
+  --lp-border: #e2e8f0;
+  --lp-border-strong: #cbd5e1;
+  --lp-dark: #0b1120;
+  --lp-dark-2: #172033;
+  --lp-footer: #070b14;
+  --lp-grad-dark:
+    radial-gradient(circle at 18% 20%, rgba(124, 58, 237, 0.28) 0%, transparent 46%),
+    radial-gradient(circle at 82% 24%, rgba(238, 50, 67, 0.26) 0%, transparent 46%),
+    radial-gradient(circle at 50% 95%, rgba(6, 182, 212, 0.18) 0%, transparent 48%),
+    linear-gradient(155deg, #0b1120 0%, #151936 55%, #1d0c18 100%);
+  --lp-grad-cta-vibrant: linear-gradient(135deg, #ee3243 0%, #e11d48 45%, #7c3aed 100%);
+  --lp-grad-cta-hover: linear-gradient(135deg, #dc2626 0%, #be123c 45%, #6d28d9 100%);
 
   background-color: var(--lp-white);
   color: var(--lp-text);
 }
 
+/* Navbar cristal flotante estilo Canva Website */
 .alpaso-landing-navbar {
-  background: rgba(255, 255, 255, 0.93);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--lp-border);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
 }
 
+/* Hero con Mesh Gradient luminoso estilo Canva SaaS + trama sutil de puntos */
 .alpaso-landing-hero {
+  position: relative;
+  overflow: hidden;
   background:
-    radial-gradient(circle at 85% 18%, rgba(238, 50, 67, 0.08) 0%, transparent 45%),
-    radial-gradient(circle at 12% 80%, rgba(26, 26, 62, 0.06) 0%, transparent 45%),
-    linear-gradient(180deg, #ffffff 0%, #f9fafb 100%);
+    radial-gradient(circle at 8% 15%, rgba(139, 92, 246, 0.14) 0%, transparent 38%),
+    radial-gradient(circle at 90% 14%, rgba(238, 50, 67, 0.14) 0%, transparent 40%),
+    radial-gradient(circle at 76% 85%, rgba(6, 182, 212, 0.12) 0%, transparent 42%),
+    radial-gradient(circle at 25% 88%, rgba(245, 158, 11, 0.10) 0%, transparent 36%),
+    linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+}
+
+.alpaso-landing-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.75) 0%, transparent 90%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.75) 0%, transparent 90%);
+  pointer-events: none;
 }
 
 .alpaso-landing-eyebrow {
   font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: 800;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--lp-red);
+  background: linear-gradient(90deg, #ee3243 0%, #9333ea 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
+.alpaso-landing-eyebrow-light {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #fda4af;
+}
+
+/* Texto gradiente vibrante estilo Canva Headline */
 .alpaso-landing-accent {
   font-style: normal;
-  color: var(--lp-red);
+  background: linear-gradient(110deg, #ee3243 0%, #db2777 50%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-/* Botón primario oscuro con hover carmesí vibrante */
+/* Botón primario vibrante con gradiente coral-violeta estilo Canva */
 .alpaso-landing button.lp-btn-primary,
 .alpaso-landing a.lp-btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background: var(--lp-grad-btn) !important;
+  background: var(--lp-grad-cta-vibrant) !important;
   color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 0.875rem;
-  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 0.95rem;
+  font-weight: 800;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  box-shadow: 0 10px 24px -4px rgba(225, 29, 72, 0.38), 0 4px 10px -2px rgba(124, 58, 237, 0.22);
   text-decoration: none;
 }
 
 .alpaso-landing button.lp-btn-primary:hover:not(:disabled),
 .alpaso-landing a.lp-btn-primary:hover {
-  background: var(--lp-red-dark) !important;
+  background: var(--lp-grad-cta-hover) !important;
   color: #ffffff !important;
-  transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(238, 50, 67, 0.35);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -4px rgba(225, 29, 72, 0.48), 0 6px 14px -2px rgba(124, 58, 237, 0.3);
 }
 
 .alpaso-landing button.lp-btn-primary:disabled {
@@ -85,7 +127,7 @@
   cursor: not-allowed;
 }
 
-/* Botón secundario outline blanco limpio */
+/* Botón secundario blanco con sombra limpia */
 .alpaso-landing button.lp-btn-outline,
 .alpaso-landing a.lp-btn-outline {
   display: inline-flex;
@@ -93,24 +135,25 @@
   justify-content: center;
   gap: 0.5rem;
   background: #ffffff !important;
-  color: #111827 !important;
+  color: #0f172a !important;
   border: 1.5px solid var(--lp-border-strong) !important;
-  border-radius: 0.875rem;
+  border-radius: 0.95rem;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
   text-decoration: none;
 }
 
 .alpaso-landing button.lp-btn-outline:hover:not(:disabled),
 .alpaso-landing a.lp-btn-outline:hover {
-  background: var(--lp-surface) !important;
+  background: #fff1f2 !important;
   border-color: var(--lp-red) !important;
   color: var(--lp-red) !important;
   transform: translateY(-1px);
 }
 
-/* Botón blanco sobre bandas oscuras */
+/* Botón blanco luminoso sobre bandas oscuras */
 .alpaso-landing button.lp-btn-white,
 .alpaso-landing a.lp-btn-white {
   display: inline-flex;
@@ -118,23 +161,23 @@
   justify-content: center;
   gap: 0.5rem;
   background: #ffffff !important;
-  color: var(--lp-red) !important;
+  color: #0f172a !important;
   border: 1px solid #ffffff !important;
-  border-radius: 0.875rem;
-  font-weight: 700;
+  border-radius: 0.95rem;
+  font-weight: 800;
   cursor: pointer;
   transition: transform 0.16s ease, box-shadow 0.16s ease;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   text-decoration: none;
 }
 
 .alpaso-landing button.lp-btn-white:hover,
 .alpaso-landing a.lp-btn-white:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 10px 28px rgba(238, 50, 67, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px rgba(255, 255, 255, 0.22);
 }
 
-/* Bandas oscuras navy -> índigo -> carmesí oscuro */
+/* Bandas oscuras con Mesh Aurora (púrpura + carmesí + cian) */
 .alpaso-landing-dark-band {
   background: var(--lp-grad-dark);
   color: #ffffff;
@@ -142,106 +185,176 @@
   overflow: hidden;
 }
 
-.alpaso-landing-dark-band::before {
-  content: '';
-  position: absolute;
-  width: 560px;
-  height: 560px;
-  left: 50%;
-  top: -280px;
-  transform: translateX(-50%);
-  background: radial-gradient(circle, rgba(238, 50, 67, 0.15) 0%, transparent 70%);
-  pointer-events: none;
-}
-
 .alpaso-landing-glass-card {
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 1.5rem;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 1.75rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
 }
 
-/* Tarjetas blancas con elevación y borde cálido/rojo al hover */
+/* Tarjetas Bento con cinta superior de color estilo Canva Cards */
 .alpaso-landing-card {
-  background: #ffffff;
-  border: 1.5px solid var(--lp-border);
-  border-radius: 1.25rem;
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.alpaso-landing-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(238, 50, 67, 0.4);
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
-}
-
-/* Tarjeta destacada de precios con halo carmesí */
-.alpaso-landing-pricing-card {
   background: #ffffff;
   border: 1.5px solid var(--lp-border);
   border-radius: 1.5rem;
   position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.035);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.alpaso-landing-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(124, 58, 237, 0.35);
+  box-shadow: 0 18px 38px -8px rgba(15, 23, 42, 0.11);
+}
+
+/* Variantes cromáticas por rubro para los 4 comercios demo (estilo plantillas Canva) */
+.lp-rubro-card-kiosco {
+  background: linear-gradient(180deg, #fff1f2 0%, #ffffff 36%);
+  border-color: #fecdd3;
+}
+.lp-rubro-card-kiosco:hover {
+  border-color: #fb7185;
+  box-shadow: 0 18px 36px -8px rgba(238, 50, 67, 0.18);
+}
+
+.lp-rubro-card-libreria {
+  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 36%);
+  border-color: #bfdbfe;
+}
+.lp-rubro-card-libreria:hover {
+  border-color: #60a5fa;
+  box-shadow: 0 18px 36px -8px rgba(37, 99, 235, 0.18);
+}
+
+.lp-rubro-card-veterinaria {
+  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 36%);
+  border-color: #a7f3d0;
+}
+.lp-rubro-card-veterinaria:hover {
+  border-color: #34d399;
+  box-shadow: 0 18px 36px -8px rgba(5, 150, 105, 0.18);
+}
+
+.lp-rubro-card-bazar {
+  background: linear-gradient(180deg, #f5f3ff 0%, #ffffff 36%);
+  border-color: #ddd6fe;
+}
+.lp-rubro-card-bazar:hover {
+  border-color: #a78bfa;
+  box-shadow: 0 18px 36px -8px rgba(124, 58, 237, 0.18);
+}
+
+/* Tarjetas flotantes ("Sticker Pills") estilo Canva alrededor del mockup principal */
+.alpaso-floating-pill {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 1rem;
+  box-shadow: 0 14px 30px -6px rgba(15, 23, 42, 0.16);
+}
+
+/* Tarjeta destacada de precios con halo multicolor coral-violeta */
+.alpaso-landing-pricing-card {
+  background: #ffffff;
+  border: 1.5px solid var(--lp-border);
+  border-radius: 1.65rem;
+  position: relative;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.alpaso-landing-pricing-card:hover {
+  transform: translateY(-3px);
 }
 
 .alpaso-landing-pricing-card.is-featured {
-  border-color: var(--lp-red);
-  box-shadow: 0 0 0 4px var(--lp-red-ring), 0 18px 40px rgba(15, 23, 42, 0.09);
+  border: 2px solid #ee3243;
+  background: linear-gradient(180deg, #fff5f7 0%, #ffffff 28%);
+  box-shadow: 0 0 0 5px var(--lp-red-ring), 0 22px 48px -10px rgba(225, 29, 72, 0.18);
 }
 
 .alpaso-landing-featured-badge {
   position: absolute;
-  top: -13px;
+  top: -14px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--lp-red);
+  background: var(--lp-grad-cta-vibrant);
   color: #ffffff;
   font-size: 0.6875rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 0.25rem 0.9rem;
+  padding: 0.3rem 1rem;
   border-radius: 9999px;
   white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(225, 29, 72, 0.35);
 }
 
-/* Marco de navegador estilo macOS oscuro para mockups interactivos */
+/* Marco de navegador oscuro con halo luminoso trasero */
+.alpaso-browser-glow-wrap {
+  position: relative;
+}
+
+.alpaso-browser-glow-wrap::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 2rem;
+  background: linear-gradient(135deg, rgba(238, 50, 67, 0.25) 0%, rgba(124, 58, 237, 0.25) 55%, rgba(6, 182, 212, 0.22) 100%);
+  filter: blur(22px);
+  z-index: 0;
+  pointer-events: none;
+}
+
 .alpaso-browser-frame {
+  position: relative;
+  z-index: 1;
   background: var(--lp-dark);
-  border-radius: 1.35rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 24px 54px rgba(15, 23, 42, 0.22);
+  border-radius: 1.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 26px 60px -10px rgba(15, 23, 42, 0.35);
   overflow: hidden;
 }
 
 .alpaso-browser-chrome {
   background: var(--lp-dark-2);
-  padding: 0.65rem 1rem;
+  padding: 0.7rem 1rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
 }
 
-/* Tabs verticales interactivas de funcionalidades */
+/* Tabs verticales interactivas de funcionalidades estilo tarjetas Canva */
 .alpaso-landing button.lp-feat-tab {
   width: 100%;
   text-align: left;
-  background: transparent !important;
+  background: #ffffff !important;
   color: var(--lp-text) !important;
-  border: 0 !important;
-  border-left: 3px solid #e5e7eb !important;
-  border-radius: 0 1rem 1rem 0;
-  padding: 1rem 1.15rem;
+  border: 1.5px solid var(--lp-border) !important;
+  border-left: 4px solid #cbd5e1 !important;
+  border-radius: 1rem;
+  padding: 0.95rem 1.15rem;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .alpaso-landing button.lp-feat-tab:hover {
-  background: #f9fafb !important;
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  transform: translateX(2px);
 }
 
 .alpaso-landing button.lp-feat-tab.is-active {
-  background: #f9fafb !important;
-  border-left-color: var(--lp-red) !important;
+  background: linear-gradient(90deg, #fff1f2 0%, #faf5ff 100%) !important;
+  border-color: #fbcfe8 !important;
+  border-left: 4px solid var(--lp-red) !important;
+  box-shadow: 0 10px 24px -6px rgba(225, 29, 72, 0.14);
 }
 
 /* Botón flotante de WhatsApp */
@@ -250,19 +363,19 @@
   right: 1.25rem;
   bottom: 1.25rem;
   z-index: 40;
-  width: 3.35rem;
-  height: 3.35rem;
+  width: 3.4rem;
+  height: 3.4rem;
   border-radius: 9999px;
   background: #25d366 !important;
   color: #ffffff !important;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 24px rgba(37, 211, 102, 0.45);
+  box-shadow: 0 8px 26px rgba(37, 211, 102, 0.48);
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 .alpaso-wa-float:hover {
-  transform: scale(1.06);
-  box-shadow: 0 8px 28px rgba(37, 211, 102, 0.6);
+  transform: scale(1.07);
+  box-shadow: 0 10px 30px rgba(37, 211, 102, 0.62);
 }

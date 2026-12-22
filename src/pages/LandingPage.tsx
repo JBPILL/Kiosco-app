@@ -127,23 +127,90 @@ const POR_QUE_ELEGIRNOS = [
     titulo: 'No se frena si cae internet',
     texto: 'Arquitectura Offline-First real: cobrás en efectivo sin pausa y todo sincroniza solo al volver la red.',
     icono: '⚡',
+    gradIcono: 'bg-gradient-to-br from-rose-500 to-orange-500 text-white shadow-md shadow-rose-500/25',
+    badge: 'Offline Real',
+    badgeTone: 'bg-rose-50 text-rose-700 border-rose-200',
   },
   {
     titulo: 'Tu personal lo aprende hoy',
-    texto: 'Pantallas limpias en 2 columnas sin scroll eterno, botones claros y tamaño de letra adaptable al mostrador.',
+    texto: 'Pantallas limpias en 2 columnas sin scroll eterno, controles anti-error y letra adaptable al mostrador.',
     icono: '🎯',
+    gradIcono: 'bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-md shadow-violet-500/25',
+    badge: 'Cero fricción',
+    badgeTone: 'bg-violet-50 text-violet-700 border-violet-200',
   },
   {
     titulo: 'Cuidá tu margen y tu caja',
     texto: 'Costos ocultos al cajero, PIN de supervisor para descuentos o devoluciones y arqueo ciego de billetes.',
     icono: '🛡️',
+    gradIcono: 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25',
+    badge: 'Caja blindada',
+    badgeTone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   },
   {
     titulo: 'Usá tu propia PC y ticketera',
     texto: 'Sin comprar hardware cerrado: corre en Windows/notebooks actuales con lectoras USB e impresoras 58/80mm.',
     icono: '🖨️',
+    gradIcono: 'bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/25',
+    badge: 'Plug & Play',
+    badgeTone: 'bg-sky-50 text-sky-700 border-sky-200',
   },
 ]
+
+const PASOS_CANVA_TIMELINE = [
+  {
+    paso: '01',
+    titulo: 'Probás tu rubro en 1 clic',
+    detalle: 'Entrás sin cuenta a cualquiera de los 4 comercios demo y probás ventas, caja y stock reales.',
+    color: 'from-rose-500 to-pink-600',
+  },
+  {
+    paso: '02',
+    titulo: 'Importamos tu lista en minutos',
+    detalle: 'Cargamos tu Excel actual o activamos el catálogo argentino precargado con tus márgenes.',
+    color: 'from-violet-600 to-indigo-600',
+  },
+  {
+    paso: '03',
+    titulo: 'Salís vendiendo en el día',
+    detalle: 'Conectás tu lectora USB y tu ticketera 58/80mm sobre tu propia PC, con soporte por WhatsApp.',
+    color: 'from-emerald-500 to-teal-600',
+  },
+]
+
+const RUBRO_VISUAL_THEMES: Record<
+  DemoRubroId,
+  { cardClass: string; iconBg: string; pillBg: string; accentText: string; checkColor: string }
+> = {
+  kiosco: {
+    cardClass: 'lp-rubro-card-kiosco',
+    iconBg: 'bg-gradient-to-br from-rose-500 to-orange-500 text-white shadow-md shadow-rose-500/25',
+    pillBg: 'bg-rose-100 text-rose-700 border border-rose-200',
+    accentText: 'text-rose-600',
+    checkColor: 'text-rose-600',
+  },
+  libreria: {
+    cardClass: 'lp-rubro-card-libreria',
+    iconBg: 'bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md shadow-blue-500/25',
+    pillBg: 'bg-blue-100 text-blue-700 border border-blue-200',
+    accentText: 'text-blue-600',
+    checkColor: 'text-blue-600',
+  },
+  veterinaria: {
+    cardClass: 'lp-rubro-card-veterinaria',
+    iconBg: 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-md shadow-emerald-500/25',
+    pillBg: 'bg-emerald-100 text-emerald-700 border border-emerald-200',
+    accentText: 'text-emerald-600',
+    checkColor: 'text-emerald-600',
+  },
+  bazar: {
+    cardClass: 'lp-rubro-card-bazar',
+    iconBg: 'bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-500/25',
+    pillBg: 'bg-violet-100 text-violet-700 border border-violet-200',
+    accentText: 'text-violet-600',
+    checkColor: 'text-violet-600',
+  },
+}
 
 const EXTRAS_INCLUIDOS = [
   {
@@ -272,26 +339,43 @@ export function LandingPage() {
       </header>
 
       <main className="flex-1">
-        {/* HERO 2 COLUMNAS CON MOCKUP DE MOSTRADOR EN VIVO */}
-        <section className="alpaso-landing-hero pt-10 pb-14 sm:pt-16 sm:pb-20 border-b border-[#e5e7eb]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Columna izquierda: propuesta comercial */}
+        {/* HERO 2 COLUMNAS ESTILO CANVA SAAS: MESH GRADIENT + STICKERS FLOTANTES + MOCKUP EN VIVO */}
+        <section className="alpaso-landing-hero pt-10 pb-16 sm:pt-16 sm:pb-24 border-b border-[#e2e8f0]">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Columna izquierda: propuesta comercial llamativa */}
             <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#fef2f2] border border-[#fecdd3]">
-                <span className="w-2 h-2 rounded-full bg-[#ee3243]" />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-rose-200 shadow-xs">
+                <span className="flex h-2.5 w-2.5 rounded-full bg-gradient-to-r from-[#ee3243] to-violet-600" />
                 <span className="alpaso-landing-eyebrow">
-                  Sistema POS y Gestión Comercial · Argentina
+                  ✨ POS & Gestión Comercial · Hecho para Argentina
                 </span>
               </div>
 
-              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#111827] leading-[1.12]">
-                Cobrá en segundos, cuidá tu caja y vendé{' '}
+              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0f172a] leading-[1.1]">
+                El punto de venta rápido y vistoso que sigue cobrando{' '}
                 <em className="alpaso-landing-accent">incluso sin internet.</em>
               </h1>
 
-              <p className="text-base sm:text-lg text-[#4b5563] leading-relaxed max-w-xl">
-                El sistema pensado para el ritmo real de kioscos, almacenes, librerías, veterinarias y bazares. Lectora USB, ticketera térmica, envases retornables, stock y Facturación ARCA en un solo lugar.
+              <p className="text-base sm:text-lg text-[#475569] leading-relaxed max-w-xl">
+                Pensado para el ritmo real de <strong>kioscos, librerías, veterinarias y bazares</strong>. Lectora USB, ticketera térmica, envases retornables, subas en % y Facturación ARCA listos desde el primer día.
               </p>
+
+              {/* Tira visual rápida de rubros interactivos */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <span className="text-xs font-bold text-[#64748b] mr-1">Probá en 1 clic:</span>
+                {DEMO_COMERCIOS.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    disabled={demoCargando !== null}
+                    onClick={() => void handleProbarDemo(d.id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-xs font-bold text-slate-700 hover:text-rose-700 shadow-2xs transition-all cursor-pointer"
+                  >
+                    <span>{d.icono}</span>
+                    <span>{d.rubroLabel}</span>
+                  </button>
+                ))}
+              </div>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
@@ -299,7 +383,7 @@ export function LandingPage() {
                   onClick={() => scrollASeccion('demos-interactivas')}
                   className="lp-btn-primary px-6 py-3.5 text-sm sm:text-base"
                 >
-                  Probar Demo en vivo (1 clic)
+                  Probar Demo Interactiva →
                 </button>
                 {linkWhatsAppGeneral ? (
                   <a
@@ -317,103 +401,127 @@ export function LandingPage() {
                 )}
               </div>
 
-              <div className="pt-5 border-t border-[#e5e7eb] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[#4b5563]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="text-[#ee3243] font-extrabold">●</span> Sin tarjeta para probar
+              <div className="pt-4 border-t border-slate-200/80 flex flex-wrap items-center gap-2.5 text-xs font-bold">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <span>✓</span> Sin cuenta ni tarjeta
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="text-[#ee3243] font-extrabold">●</span> Compatible 58mm / 80mm y Lectora USB
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-50 text-violet-800 border border-violet-200">
+                  <span>✓</span> Ticketera 58/80mm + Lectora USB
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="text-[#ee3243] font-extrabold">●</span> Preparado para ARCA (CAE + QR)
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
+                  <span>✓</span> ARCA CAE + QR Oficial
                 </span>
               </div>
             </div>
 
-            {/* Columna derecha: Ventana oscura estilo macOS con vista de mostrador */}
-            <div className="lg:col-span-6">
-              <div className="alpaso-browser-frame">
-                <div className="alpaso-browser-chrome">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f57]" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#febc2e]" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#28c840]" />
-                  </div>
-                  <div className="flex-1 text-center">
-                    <span className="inline-block px-3 py-0.5 rounded-md bg-white/10 text-[11px] font-mono text-slate-300">
-                      alpasopos.com.ar · Turno Activo
-                    </span>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                    Online + Offline
-                  </span>
+            {/* Columna derecha: Mockup con Halo Multicolor + Stickers Flotantes estilo Canva */}
+            <div className="lg:col-span-6 relative">
+              {/* Sticker flotante superior: ARCA CAE */}
+              <div className="hidden sm:flex alpaso-floating-pill px-3.5 py-2 items-center gap-2.5 absolute -top-5 right-5 z-20">
+                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center text-xs font-black">
+                  ✓
+                </span>
+                <div className="leading-tight">
+                  <p className="text-[11px] font-extrabold text-slate-900">Factura C + QR ARCA</p>
+                  <p className="text-[10px] font-semibold text-emerald-600">CAE autorizado en 0.8 s</p>
                 </div>
+              </div>
 
-                <div className="p-4 sm:p-5 bg-[#0f172a] text-white space-y-3.5">
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-                      <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
-                        Total a cobrar
-                      </span>
-                      <span className="text-lg sm:text-xl font-extrabold text-white tabular-nums mt-0.5 block">
-                        $ 14.850
-                      </span>
+              <div className="alpaso-browser-glow-wrap">
+                <div className="alpaso-browser-frame">
+                  <div className="alpaso-browser-chrome">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#ff5f57]" />
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#febc2e]" />
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#28c840]" />
                     </div>
-                    <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/25 p-3">
-                      <span className="text-[10px] uppercase tracking-wider text-emerald-300 block">
-                        Promos + Envases
-                      </span>
-                      <span className="text-lg sm:text-xl font-extrabold text-emerald-300 tabular-nums mt-0.5 block">
-                        -$ 4.200
+                    <div className="flex-1 text-center">
+                      <span className="inline-block px-3 py-0.5 rounded-md bg-white/10 text-[11px] font-mono text-slate-300">
+                        alpasopos.com.ar · Turno Activo
                       </span>
                     </div>
-                    <div className="rounded-xl bg-[#ee3243]/15 border border-[#ee3243]/35 p-3">
-                      <span className="text-[10px] uppercase tracking-wider text-rose-200 block">
-                        Velocidad scan
-                      </span>
-                      <span className="text-lg sm:text-xl font-extrabold text-rose-200 tabular-nums mt-0.5 block">
-                        &lt; 2 ms
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl bg-white/[0.04] border border-white/10 divide-y divide-white/10">
-                    <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                      <div>
-                        <p className="font-bold text-slate-100">2× Alfajor Triple Chocolate</p>
-                        <p className="text-[11px] text-emerald-300">Promo 2×1 aplicada automáticamente</p>
-                      </div>
-                      <span className="font-bold tabular-nums text-white">$ 1.800</span>
-                    </div>
-                    <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                      <div>
-                        <p className="font-bold text-slate-100">3× Coca-Cola Retornable 2.25L</p>
-                        <p className="text-[11px] text-sky-300">3 envases vacíos recibidos en mostrador</p>
-                      </div>
-                      <span className="font-bold tabular-nums text-white">$ 8.400</span>
-                    </div>
-                    <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                      <div>
-                        <p className="font-bold text-slate-100">1× Yerba Mate 1 Kg</p>
-                        <p className="text-[11px] text-slate-400">Stock actualizado en vivo · Quedan 18 u.</p>
-                      </div>
-                      <span className="font-bold tabular-nums text-white">$ 4.650</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 pt-1">
-                    <span className="text-[11px] text-slate-400">
-                      Probá este mismo mostrador ahora con datos reales de muestra:
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                      Online + Offline
                     </span>
-                    <button
-                      type="button"
-                      disabled={demoCargando !== null}
-                      onClick={() => void handleProbarDemo('kiosco')}
-                      className="px-3.5 py-2 rounded-xl bg-[#ee3243] hover:bg-[#c41c2c] text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-md"
-                    >
-                      {demoCargando === 'kiosco' ? 'Abriendo...' : 'Abrir Kiosco Demo →'}
-                    </button>
                   </div>
+
+                  <div className="p-4 sm:p-5 bg-[#0b1120] text-white space-y-3.5">
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="rounded-xl bg-gradient-to-br from-violet-500/20 to-indigo-500/10 border border-violet-400/30 p-3">
+                        <span className="text-[10px] uppercase tracking-wider text-violet-200 block font-semibold">
+                          Total a cobrar
+                        </span>
+                        <span className="text-lg sm:text-xl font-extrabold text-white tabular-nums mt-0.5 block">
+                          $ 14.850
+                        </span>
+                      </div>
+                      <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 p-3">
+                        <span className="text-[10px] uppercase tracking-wider text-emerald-300 block font-semibold">
+                          Promos + Envases
+                        </span>
+                        <span className="text-lg sm:text-xl font-extrabold text-emerald-300 tabular-nums mt-0.5 block">
+                          -$ 4.200
+                        </span>
+                      </div>
+                      <div className="rounded-xl bg-rose-500/20 border border-rose-400/35 p-3">
+                        <span className="text-[10px] uppercase tracking-wider text-rose-200 block font-semibold">
+                          Velocidad scan
+                        </span>
+                        <span className="text-lg sm:text-xl font-extrabold text-rose-200 tabular-nums mt-0.5 block">
+                          &lt; 2 ms
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-white/[0.05] border border-white/10 divide-y divide-white/10">
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <p className="font-bold text-slate-100">2× Alfajor Triple Chocolate</p>
+                          <p className="text-[11px] text-emerald-300">Promo 2×1 aplicada automáticamente</p>
+                        </div>
+                        <span className="font-bold tabular-nums text-white">$ 1.800</span>
+                      </div>
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <p className="font-bold text-slate-100">3× Coca-Cola Retornable 2.25L</p>
+                          <p className="text-[11px] text-sky-300">3 envases vacíos recibidos en mostrador</p>
+                        </div>
+                        <span className="font-bold tabular-nums text-white">$ 8.400</span>
+                      </div>
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <p className="font-bold text-slate-100">1× Yerba Mate 1 Kg</p>
+                          <p className="text-[11px] text-slate-400">Stock actualizado en vivo · Quedan 18 u.</p>
+                        </div>
+                        <span className="font-bold tabular-nums text-white">$ 4.650</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <span className="text-[11px] text-slate-300">
+                        Probá este mismo mostrador ahora sin registrarte:
+                      </span>
+                      <button
+                        type="button"
+                        disabled={demoCargando !== null}
+                        onClick={() => void handleProbarDemo('kiosco')}
+                        className="lp-btn-primary px-4 py-2 text-xs shrink-0"
+                      >
+                        {demoCargando === 'kiosco' ? 'Abriendo...' : 'Abrir Kiosco Demo →'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sticker flotante inferior: Arqueo Z a WhatsApp */}
+              <div className="hidden sm:flex alpaso-floating-pill px-3.5 py-2 items-center gap-2.5 absolute -bottom-5 left-5 z-20">
+                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white flex items-center justify-center text-sm">
+                  📲
+                </span>
+                <div className="leading-tight">
+                  <p className="text-[11px] font-extrabold text-slate-900">Cierre Z al WhatsApp del Dueño</p>
+                  <p className="text-[10px] font-semibold text-violet-600">Caja exacta · Sin diferencias</p>
                 </div>
               </div>
             </div>
@@ -479,40 +587,41 @@ export function LandingPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {DEMO_COMERCIOS.map((demo) => {
                 const cargandoEste = demoCargando === demo.id
+                const theme = RUBRO_VISUAL_THEMES[demo.id]
                 return (
                   <div
                     key={demo.id}
-                    className="alpaso-landing-card p-6 flex flex-col justify-between gap-5"
+                    className={`alpaso-landing-card ${theme.cardClass} p-6 flex flex-col justify-between gap-5`}
                   >
                     <div className="space-y-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="w-12 h-12 rounded-xl bg-[#fef2f2] border border-[#fecdd3] flex items-center justify-center text-2xl"
+                          className={`w-12 h-12 rounded-2xl ${theme.iconBg} flex items-center justify-center text-2xl`}
                           aria-hidden="true"
                         >
                           {demo.icono}
                         </span>
-                        <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#fef2f2] text-[#ee3243]">
-                          Demo 1 clic
+                        <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full ${theme.pillBg}`}>
+                          Sin cuenta · 1 clic
                         </span>
                       </div>
 
                       <div>
-                        <h3 className="text-lg font-extrabold text-[#111827]">{demo.rubroLabel}</h3>
-                        <p className="text-sm font-bold text-[#ee3243]">{demo.nombreComercio}</p>
+                        <h3 className="text-lg font-extrabold text-[#0f172a]">{demo.rubroLabel}</h3>
+                        <p className={`text-sm font-extrabold ${theme.accentText}`}>{demo.nombreComercio}</p>
                       </div>
 
-                      <p className="text-xs sm:text-sm text-[#4b5563] leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
                         {demo.resumen}
                       </p>
 
-                      <ul className="space-y-1.5 pt-2 border-t border-[#f3f4f6]">
+                      <ul className="space-y-1.5 pt-2.5 border-t border-slate-200/70">
                         {demo.destacados.map((tag) => (
                           <li
                             key={tag}
-                            className="text-xs font-medium text-[#374151] flex items-center gap-2"
+                            className="text-xs font-semibold text-[#334155] flex items-center gap-2"
                           >
-                            <span className="text-[#ee3243] font-extrabold">✓</span>
+                            <span className={`${theme.checkColor} font-extrabold`}>✓</span>
                             <span>{tag}</span>
                           </li>
                         ))}
@@ -531,30 +640,57 @@ export function LandingPage() {
                 )
               })}
             </div>
+
+            {/* TIRA DE 3 PASOS ESTILO CANVA PROCESS CARDS */}
+            <div className="mt-14 pt-12 border-t border-slate-200/80">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {PASOS_CANVA_TIMELINE.map((st) => (
+                  <div
+                    key={st.paso}
+                    className="rounded-2xl bg-[#f8fafc] border border-slate-200/90 p-5 flex items-start gap-4"
+                  >
+                    <span
+                      className={`w-10 h-10 rounded-xl bg-gradient-to-br ${st.color} text-white font-black text-sm flex items-center justify-center shrink-0 shadow-sm`}
+                    >
+                      {st.paso}
+                    </span>
+                    <div>
+                      <h4 className="text-sm sm:text-base font-extrabold text-[#0f172a]">{st.titulo}</h4>
+                      <p className="text-xs text-[#475569] mt-1 leading-relaxed">{st.detalle}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* POR QUÉ ELEGIRNOS (4 TARJETAS CON BADGES #fef2f2) */}
-        <section className="py-16 sm:py-20 bg-[#f9fafb] border-y border-[#e5e7eb]">
+        {/* POR QUÉ ELEGIRNOS (BENTO CARDS VIBRANTES ESTILO CANVA) */}
+        <section className="py-16 sm:py-20 bg-[#f8fafc] border-y border-[#e2e8f0]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
             <div className="max-w-2xl space-y-2 mb-10">
               <span className="alpaso-landing-eyebrow">Por qué nos eligen los comercios</span>
-              <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#111827]">
+              <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#0f172a]">
                 Menos planillas sueltas, <em className="alpaso-landing-accent">más control real</em>
               </h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {POR_QUE_ELEGIRNOS.map((item) => (
-                <div key={item.titulo} className="alpaso-landing-card p-6 space-y-3">
-                  <span
-                    className="w-12 h-12 rounded-xl bg-[#fef2f2] text-[#ee3243] flex items-center justify-center text-xl font-bold"
-                    aria-hidden="true"
-                  >
-                    {item.icono}
-                  </span>
-                  <h3 className="text-base font-bold text-[#111827]">{item.titulo}</h3>
-                  <p className="text-xs sm:text-sm text-[#4b5563] leading-relaxed">{item.texto}</p>
+                <div key={item.titulo} className="alpaso-landing-card p-6 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`w-12 h-12 rounded-2xl ${item.gradIcono} flex items-center justify-center text-xl font-bold`}
+                      aria-hidden="true"
+                    >
+                      {item.icono}
+                    </span>
+                    <span className={`text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full border ${item.badgeTone}`}>
+                      {item.badge}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-extrabold text-[#0f172a]">{item.titulo}</h3>
+                  <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{item.texto}</p>
                 </div>
               ))}
             </div>
@@ -573,8 +709,9 @@ export function LandingPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-              {/* Izquierda: Browser Frame dinámico */}
+              {/* Izquierda: Browser Frame dinámico con halo multicolor */}
               <div className="lg:col-span-7">
+                <div className="alpaso-browser-glow-wrap">
                 <div className="alpaso-browser-frame">
                   <div className="alpaso-browser-chrome">
                     <div className="flex items-center gap-1.5">
@@ -677,9 +814,10 @@ export function LandingPage() {
                     </div>
                   </div>
                 </div>
+                </div>
               </div>
 
-              {/* Derecha: Lista vertical de pestañas con borde izquierdo #ee3243 */}
+              {/* Derecha: Lista vertical de tarjetas interactivas estilo Canva */}
               <div className="lg:col-span-5 space-y-2" role="tablist" aria-label="Módulos del sistema">
                 {FEATURES_SHOWCASE.map((f, idx) => {
                   const activa = idx === featureActivaIdx
@@ -743,7 +881,7 @@ export function LandingPage() {
           <div className="max-w-6xl mx-auto px-4 sm:px-6 relative z-10">
             <div className="alpaso-landing-glass-card p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <div className="lg:col-span-7 space-y-3">
-                <span className="alpaso-landing-eyebrow">Integración directa con tu mostrador</span>
+                <span className="alpaso-landing-eyebrow-light">Integración directa con tu mostrador</span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                   Conectá tu lectora, tu ticketera térmica y facturá con ARCA sin vueltas
                 </h2>
@@ -1017,7 +1155,7 @@ export function LandingPage() {
         {/* BANDA FINAL CTA CON GLOW CARMESÍ */}
         <section className="alpaso-landing-dark-band py-16 sm:py-20">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center relative z-10 space-y-5">
-            <span className="alpaso-landing-eyebrow">Empezá hoy mismo</span>
+            <span className="alpaso-landing-eyebrow-light">Empezá hoy mismo</span>
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
               Ordená tu mostrador en 10 minutos y cobrá con tranquilidad
             </h2>
