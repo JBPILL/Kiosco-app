@@ -10,19 +10,19 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles = {
   primary:
-    'border border-indigo-300 dark:border-indigo-700/80 bg-indigo-50/85 hover:bg-indigo-100 dark:bg-indigo-950/45 dark:hover:bg-indigo-900/55 text-indigo-800 dark:text-indigo-200 active:bg-indigo-200/70 shadow-2xs',
+    'border border-indigo-300 dark:border-indigo-400/90 bg-indigo-50/85 hover:bg-indigo-100 dark:bg-indigo-800/85 dark:hover:bg-indigo-700/95 text-indigo-800 dark:text-indigo-50 active:bg-indigo-200/70 shadow-2xs',
   secondary:
-    'border border-gray-300 dark:border-gray-600 bg-white/85 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 active:bg-gray-200/70 shadow-2xs',
+    'border border-gray-300 dark:border-gray-500 bg-white/85 hover:bg-gray-100 dark:bg-gray-700/90 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-50 active:bg-gray-200/70 shadow-2xs',
   danger:
-    'border border-red-300 dark:border-red-700/85 bg-red-50/85 hover:bg-red-100 dark:bg-red-950/45 dark:hover:bg-red-900/55 text-red-800 dark:text-red-200 active:bg-red-200/70 shadow-2xs',
+    'border border-red-300 dark:border-red-400/85 bg-red-50/85 hover:bg-red-100 dark:bg-red-900/85 dark:hover:bg-red-800/95 text-red-800 dark:text-red-50 active:bg-red-200/70 shadow-2xs',
   success:
-    'border border-emerald-300 dark:border-emerald-700 bg-emerald-50/85 hover:bg-emerald-100 dark:bg-emerald-950/45 dark:hover:bg-emerald-900/55 text-emerald-800 dark:text-emerald-200 active:bg-emerald-200/70 shadow-2xs',
+    'border border-emerald-300 dark:border-emerald-400/90 bg-emerald-50/85 hover:bg-emerald-100 dark:bg-emerald-900/90 dark:hover:bg-emerald-800/95 text-emerald-800 dark:text-emerald-50 active:bg-emerald-200/70 shadow-2xs',
   warning:
-    'border border-amber-300 dark:border-amber-700 bg-amber-50/90 hover:bg-amber-100 dark:bg-amber-950/45 dark:hover:bg-amber-900/55 text-amber-800 dark:text-amber-200 active:bg-amber-200/70 shadow-2xs',
+    'border border-amber-300 dark:border-amber-400/85 bg-amber-50/90 hover:bg-amber-100 dark:bg-amber-900/85 dark:hover:bg-amber-800/95 text-amber-800 dark:text-amber-50 active:bg-amber-200/70 shadow-2xs',
   teal:
-    'border border-teal-300 dark:border-teal-700 bg-teal-50/90 hover:bg-teal-100 dark:bg-teal-950/55 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-200 active:bg-teal-200/70 shadow-2xs',
+    'border border-teal-300 dark:border-teal-400/90 bg-teal-50/90 hover:bg-teal-100 dark:bg-teal-900/90 dark:hover:bg-teal-800/95 text-teal-800 dark:text-teal-50 active:bg-teal-200/70 shadow-2xs',
   ghost:
-    'border border-transparent hover:border-gray-300 dark:hover:border-gray-600 bg-transparent text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700',
+    'border border-transparent hover:border-gray-300 dark:hover:border-gray-500 bg-transparent text-gray-600 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700/80 active:bg-gray-200 dark:active:bg-gray-600',
 }
 
 const sizeStyles = {

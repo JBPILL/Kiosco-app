@@ -1158,14 +1158,14 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
             </div>
 
             {/* Selector Modalidad: Pago Simple vs Pago Mixto */}
-            <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl gap-1 border border-gray-200 dark:border-gray-700">
+            <div className="flex bg-gray-100 dark:bg-gray-900/70 p-1 rounded-xl gap-1 border border-gray-200 dark:border-gray-600">
               <button
                 type="button"
                 onClick={() => setEsPagoMixto(false)}
                 className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   !esPagoMixto
-                    ? 'bg-white dark:bg-gray-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                    ? 'bg-white dark:bg-indigo-700 text-indigo-700 dark:text-white shadow-xs dark:border dark:border-indigo-400/80'
+                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white dark:hover:bg-gray-800/80'
                 }`}
               >
                 Un solo medio
@@ -1175,8 +1175,8 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                 onClick={activarPagoMixto}
                 className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   esPagoMixto
-                    ? 'bg-white dark:bg-gray-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                    ? 'bg-white dark:bg-indigo-700 text-indigo-700 dark:text-white shadow-xs dark:border dark:border-indigo-400/80'
+                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white dark:hover:bg-gray-800/80'
                 }`}
               >
                 Dividir pago (dos medios)
@@ -1186,7 +1186,7 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
             {/* Medio de pago - Pago Simple */}
             {!esPagoMixto && (
               <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Medio de pago</label>
+                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">Medio de pago</label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {MEDIOS_PAGO.map((mp) => (
                     <button
@@ -1197,8 +1197,8 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                         mp.valor === 'CUENTA_CORRIENTE' ? 'col-span-2 sm:col-span-1' : ''
                       } ${
                         medioPago === mp.valor
-                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 shadow-xs'
-                          : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-400 hover:border-gray-400 dark:hover:border-gray-600'
+                          ? 'border-indigo-500 dark:border-indigo-300 bg-indigo-50 dark:bg-indigo-800/90 text-indigo-700 dark:text-white shadow-xs'
+                          : 'border-gray-300 dark:border-gray-500/85 dark:bg-gray-800/95 text-gray-700 dark:text-gray-100 hover:border-gray-400 dark:hover:border-gray-400 dark:hover:bg-gray-700'
                       }`}
                     >
                       {mp.label}
@@ -1323,12 +1323,12 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                   onClick={() => setEmitirFiscal(false)}
                   className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between gap-2 cursor-pointer ${
                     !emitirFiscal
-                      ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/90 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 shadow-2xs'
-                      : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/50'
+                      ? 'border-indigo-300 dark:border-indigo-300 bg-indigo-50/90 dark:bg-indigo-800/90 text-indigo-800 dark:text-white shadow-2xs'
+                      : 'border-gray-300 dark:border-gray-500 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'
                   }`}
                 >
                   <span>Ticket Interno (X)</span>
-                  {!emitirFiscal && <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>}
+                  {!emitirFiscal && <span className="w-2 h-2 rounded-full bg-indigo-600 dark:bg-indigo-200 shrink-0"></span>}
                 </button>
 
                 <button
@@ -1475,8 +1475,8 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                       onClick={() => setPagaCon(billete.toString())}
                       className={`px-2 py-2 min-h-[36px] rounded-xl border text-xs font-bold tabular-nums active:scale-95 transition-all cursor-pointer ${
                         pagaConNum === billete
-                          ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 shadow-xs ring-1 ring-indigo-500/40'
-                          : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700/60'
+                          ? 'border-indigo-500 dark:border-indigo-300 bg-indigo-50 dark:bg-indigo-800/90 text-indigo-700 dark:text-white shadow-xs ring-1 ring-indigo-500/40'
+                          : 'border-gray-300 dark:border-gray-500/85 text-gray-700 dark:text-gray-100 hover:border-gray-400 dark:hover:border-gray-400 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700'
                       }`}
                     >
                       {formatPrecio(billete)}
@@ -1486,7 +1486,7 @@ export function PaymentModal({ isOpen, onClose, onVentaCompletada }: PaymentModa
                   <button
                     type="button"
                     onClick={() => setPagaCon(Math.round(total).toString())}
-                    className="col-span-3 sm:col-span-2 px-3 py-2 min-h-[36px] rounded-xl border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 active:scale-95 transition-all cursor-pointer"
+                    className="col-span-3 sm:col-span-2 px-3 py-2 min-h-[36px] rounded-xl border border-emerald-300 dark:border-emerald-400/90 text-xs font-bold text-emerald-700 dark:text-emerald-50 bg-emerald-50 dark:bg-emerald-900/90 hover:bg-emerald-100 dark:hover:bg-emerald-800 active:scale-95 transition-all cursor-pointer"
                   >
                     Paga justo
                   </button>

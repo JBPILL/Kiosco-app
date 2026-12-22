@@ -49,51 +49,51 @@
 }
 
 :root.dark :is(button, a, [role="button"], input[type="button"], input[type="submit"]) {
-  --action-primary-50: #eef5fc;
-  --action-primary-100: #d9e7f4;
-  --action-primary-200: #bdd4e8;
-  --action-primary-300: #a1c1dd;
-  --action-primary-400: #8aaecf;
-  --action-primary-500: #71a0c6;
-  --action-primary-600: #8db6d7;
-  --action-primary-700: #7ba7cb;
-  --action-primary-800: #6b98bf;
-  --action-primary-900: #17344e;
-  --action-primary-950: #102639;
-  --action-success-50: #edf5f0;
-  --action-success-100: #d5e8df;
-  --action-success-200: #b2d2c4;
-  --action-success-300: #94bda9;
-  --action-success-400: #7aaf98;
-  --action-success-500: #77ab91;
-  --action-success-600: #94c1a9;
-  --action-success-700: #83b39b;
-  --action-success-800: #72a48c;
-  --action-success-900: #193b34;
-  --action-success-950: #112c29;
-  --action-danger-50: #faf0ee;
-  --action-danger-100: #f0dcd8;
-  --action-danger-200: #dfbfba;
-  --action-danger-300: #d0a39e;
-  --action-danger-400: #c28c87;
-  --action-danger-500: #bf8e87;
-  --action-danger-600: #d1a49d;
-  --action-danger-700: #c3968f;
-  --action-danger-800: #b48882;
-  --action-danger-900: #472e30;
-  --action-danger-950: #30232a;
-  --action-warning-50: #f6f0e3;
-  --action-warning-100: #e9dcc0;
-  --action-warning-200: #d9c69f;
-  --action-warning-300: #cbb588;
-  --action-warning-400: #bba173;
-  --action-warning-500: #bca26d;
-  --action-warning-600: #cfb985;
-  --action-warning-700: #c0aa76;
-  --action-warning-800: #b19b69;
-  --action-warning-900: #3d352b;
-  --action-warning-950: #29282a;
-  --color-white: #edf3fc;
+  --action-primary-50: #f2f8ff;
+  --action-primary-100: #dfeeff;
+  --action-primary-200: #c2dcf5;
+  --action-primary-300: #9ec5ea;
+  --action-primary-400: #7eb2e0;
+  --action-primary-500: #6ba5d8;
+  --action-primary-600: #86b9e6;
+  --action-primary-700: #3d75ab;
+  --action-primary-800: #2f6191;
+  --action-primary-900: #27537d;
+  --action-primary-950: #224a70;
+  --action-success-50: #eefaf4;
+  --action-success-100: #d5f0e2;
+  --action-success-200: #b0e0c9;
+  --action-success-300: #88cfad;
+  --action-success-400: #65bf96;
+  --action-success-500: #4faf83;
+  --action-success-600: #74c49f;
+  --action-success-700: #2a785c;
+  --action-success-800: #22664e;
+  --action-success-900: #1e5946;
+  --action-success-950: #1a4d3d;
+  --action-danger-50: #fdf1ef;
+  --action-danger-100: #f6deda;
+  --action-danger-200: #eabfb8;
+  --action-danger-300: #dc9d94;
+  --action-danger-400: #cf8076;
+  --action-danger-500: #c46e65;
+  --action-danger-600: #d68c84;
+  --action-danger-700: #913f3c;
+  --action-danger-800: #7c3534;
+  --action-danger-900: #6b2e30;
+  --action-danger-950: #59272b;
+  --action-warning-50: #faf3e4;
+  --action-warning-100: #f0e1c2;
+  --action-warning-200: #e2c997;
+  --action-warning-300: #d4b271;
+  --action-warning-400: #c79f55;
+  --action-warning-500: #bd9449;
+  --action-warning-600: #d1af6d;
+  --action-warning-700: #876628;
+  --action-warning-800: #735622;
+  --action-warning-900: #61491f;
+  --action-warning-950: #513e1c;
+  --color-white: #f2f7fe;
 }
 :root :is(button, a, [role="button"], input[type="button"], input[type="submit"]) {
   --color-indigo-50: var(--action-primary-50);
@@ -350,9 +350,123 @@
   --color-gray-300: #c5b69d;
 }
 :root.dark :is(button, a, [role="button"]) {
-  --color-gray-800: #254b70;
-  --color-gray-700: #375f85;
-  --color-gray-600: #4a7297;
+  --color-gray-800: #29527a;
+  --color-gray-700: #3b6996;
+  --color-gray-600: #5584b3;
+  --color-gray-500: #75a1cc;
+}
+
+/* En modo oscuro, mantener alto contraste en botones dentro de modales y controles táctiles sin tocar modo claro. */
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"])[class*="dark:bg-indigo-950/"],
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"])[class*="dark:bg-blue-950/"],
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"])[class*="dark:bg-sky-950/"],
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"])[class*="dark:bg-indigo-900/"],
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"])[class*="dark:bg-blue-900/"] {
+  background-color: #285d8f;
+  border-color: #7eb6e6;
+  color: #f4f9ff;
+}
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"]):is([class*="dark:bg-indigo-950/"], [class*="dark:bg-blue-950/"], [class*="dark:bg-sky-950/"], [class*="dark:bg-indigo-900/"], [class*="dark:bg-blue-900/"]):hover {
+  background-color: #3470a8;
+  border-color: #a4d0f5;
+}
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"]):is([class*="dark:bg-emerald-950/"], [class*="dark:bg-green-950/"], [class*="dark:bg-teal-950/"], [class*="dark:bg-emerald-900/"], [class*="dark:bg-green-900/"], [class*="dark:bg-teal-900/"]) {
+  background-color: #1f6950;
+  border-color: #6fd1a6;
+  color: #f0fdf7;
+}
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"]):is([class*="dark:bg-emerald-950/"], [class*="dark:bg-green-950/"], [class*="dark:bg-teal-950/"], [class*="dark:bg-emerald-900/"], [class*="dark:bg-green-900/"], [class*="dark:bg-teal-900/"]):hover {
+  background-color: #277d60;
+  border-color: #96e3c0;
+}
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"]):is([class*="dark:bg-red-950/"], [class*="dark:bg-rose-950/"], [class*="dark:bg-red-900/"], [class*="dark:bg-rose-900/"]) {
+  background-color: #873535;
+  border-color: #e69590;
+  color: #fff5f4;
+}
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"]):is([class*="dark:bg-red-950/"], [class*="dark:bg-rose-950/"], [class*="dark:bg-red-900/"], [class*="dark:bg-rose-900/"]):hover {
+  background-color: #9e4040;
+  border-color: #f2b4b0;
+}
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"]):is([class*="dark:bg-amber-950/"], [class*="dark:bg-orange-950/"], [class*="dark:bg-amber-900/"], [class*="dark:bg-orange-900/"]) {
+  background-color: #7d5d22;
+  border-color: #e6c27a;
+  color: #fffaf0;
+}
+:root.dark :is(button, a, [role="button"]):not(:disabled):not([data-variant="ghost"]):is([class*="dark:bg-amber-950/"], [class*="dark:bg-orange-950/"], [class*="dark:bg-amber-900/"], [class*="dark:bg-orange-900/"]):hover {
+  background-color: #946f2b;
+  border-color: #f2d59b;
+}
+:root.dark .modal-container button:not(:disabled):not([data-variant="ghost"]) {
+  box-shadow: 0 1px 2px rgb(4 12 24 / 35%);
+}
+:root.dark .modal-container button[data-variant="primary"]:enabled {
+  background-color: #2b679e;
+  border-color: #7eb6e6;
+  color: #f4f9ff;
+}
+:root.dark .modal-container button[data-variant="primary"]:enabled:hover {
+  background-color: #3678b5;
+  border-color: #a6d0f5;
+}
+:root.dark .modal-container button[data-variant="success"]:enabled,
+:root.dark .modal-container button[data-variant="teal"]:enabled {
+  background-color: #206b51;
+  border-color: #6fd1a6;
+  color: #f0fdf7;
+}
+:root.dark .modal-container button[data-variant="success"]:enabled:hover,
+:root.dark .modal-container button[data-variant="teal"]:enabled:hover {
+  background-color: #288062;
+  border-color: #96e3c0;
+}
+:root.dark .modal-container button[data-variant="danger"]:enabled {
+  background-color: #8c3737;
+  border-color: #e69590;
+  color: #fff5f4;
+}
+:root.dark .modal-container button[data-variant="danger"]:enabled:hover {
+  background-color: #a34343;
+  border-color: #f2b4b0;
+}
+:root.dark .modal-container button[data-variant="warning"]:enabled {
+  background-color: #826124;
+  border-color: #e6c27a;
+  color: #fffaf0;
+}
+:root.dark .modal-container button[data-variant="warning"]:enabled:hover {
+  background-color: #99732c;
+  border-color: #f2d59b;
+}
+:root.dark .modal-container button[data-variant="secondary"]:enabled {
+  background-color: #2b547d;
+  border-color: #6b96bf;
+  color: #f2f7fe;
+}
+:root.dark .modal-container button[data-variant="secondary"]:enabled:hover {
+  background-color: #376796;
+  border-color: #8db5db;
+}
+/* Botones secundarios/neutros con fondo oscuro dentro de modales (chips, billetes, reglas, opciones) */
+:root.dark .modal-container button:not(:disabled):not([data-variant]):is([class~="dark:bg-gray-800"], [class*="dark:bg-gray-800/"], [class~="dark:border-gray-700"]) {
+  background-color: #274f78;
+  border-color: #638eb8;
+  color: #f0f6fd;
+}
+:root.dark .modal-container button:not(:disabled):not([data-variant]):is([class~="dark:bg-gray-800"], [class*="dark:bg-gray-800/"], [class~="dark:border-gray-700"]):hover {
+  background-color: #326291;
+  border-color: #86b0d9;
+  color: #ffffff;
+}
+:root.dark .modal-container button:not(:disabled):not([data-variant]):is([class*="dark:bg-indigo-950/"], [class*="dark:bg-indigo-900/"], [class*="dark:bg-blue-950/"], [class*="dark:bg-blue-900/"]) {
+  background-color: #2b679e;
+  border-color: #8cc2f0;
+  color: #ffffff;
+}
+:root.dark .modal-container button:not(:disabled):not([data-variant]):is([class*="dark:bg-emerald-950/"], [class*="dark:bg-emerald-900/"], [class*="dark:bg-green-900/"]) {
+  background-color: #206b51;
+  border-color: #6fd1a6;
+  color: #f0fdf7;
 }
 
 
@@ -382,19 +496,19 @@
 }
 :root.dark .envases-controls {
   --envase-action: #8db6d7;
-  --envase-action-hover: #7ba7cb;
-  --envase-action-border: #6c99bf;
-  --envase-action-soft: rgba(141, 182, 215, 0.16);
-  --envase-accent-text: #a5cbe8;
-  --envase-on-action: #142b3a;
-  --envase-selected: #38444e;
-  --envase-surface: #1b2836;
-  --envase-text: #eee4d2;
-  --envase-border: #5a6d7e;
-  --envase-disabled: #2c353d;
-  --envase-disabled-border: #485663;
-  --envase-disabled-text: #9fb0be;
-  --envase-success: #94c1a9;
+  --envase-action-hover: #a5cbe8;
+  --envase-action-border: #82b4dc;
+  --envase-action-soft: rgba(141, 182, 215, 0.28);
+  --envase-accent-text: #d7ebfa;
+  --envase-on-action: #0f2433;
+  --envase-selected: #2c5275;
+  --envase-surface: #224466;
+  --envase-text: #f3f7fc;
+  --envase-border: #6c96bd;
+  --envase-disabled: #1d3650;
+  --envase-disabled-border: #405f7d;
+  --envase-disabled-text: #95b2cc;
+  --envase-success: #74c49f;
 }
 :root .envases-controls button[data-variant="primary"] {
   background: var(--envase-action-soft);
@@ -419,15 +533,16 @@
   color: #365d46;
 }
 :root.dark .envases-controls button[data-variant="success"] {
-  background: rgba(148, 193, 169, 0.16);
-  border-color: var(--action-success-500);
-  color: var(--action-success-100);
+  background: #206b51;
+  border-color: #6fd1a6;
+  color: #f0fdf7;
 }
 :root .envases-controls button[data-variant="success"]:enabled:hover {
   background: var(--action-success-100);
 }
 :root.dark .envases-controls button[data-variant="success"]:enabled:hover {
-  background: rgba(148, 193, 169, 0.28);
+  background: #288062;
+  border-color: #96e3c0;
 }
 :root .envases-controls button[aria-pressed] {
   border-color: var(--envase-border);
