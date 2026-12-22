@@ -2,7 +2,7 @@
 // Estrategia Network-First: Siempre intenta obtener la versión más reciente de la red.
 // Si no hay conexión a internet, usa la copia local guardada en caché.
 
-const CACHE_NAME = 'alpaso-pos-v30'
+const CACHE_NAME = 'alpaso-pos-v31'
 
 function isValidAssetResponse(request, response) {
   const path = new URL(request.url).pathname

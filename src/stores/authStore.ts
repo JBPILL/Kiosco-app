@@ -3,6 +3,14 @@ import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import type { Usuario, Kiosco, Suscripcion } from '../types/database'
 import { kioskoPilotStrictScopeActivo } from '../lib/kioskPilotScope'
+import {
+  activateEphemeralDemoProfile,
+  deactivateEphemeralDemo,
+  getActiveDemoContext,
+  isEphemeralDemoActive,
+  purgeDemoLocalArtifacts,
+  type DemoProfileId,
+} from '../lib/demoSandboxEngine'
 
 async function consultarEstadoComercial(kiosco: Kiosco | null): Promise<Kiosco | null> {
   if (!administracionComercialHabilitada() || !kiosco) return kiosco
@@ -39,6 +47,7 @@ interface AuthState {
 
   // Acciones
   login: (email: string, password: string) => Promise<void>
+  iniciarDemoEfimera: (profileId: DemoProfileId) => void
   logout: () => Promise<void>
   cargarSesion: () => Promise<void>
   refrescarKiosco: () => Promise<void>
@@ -85,7 +94,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   setModoRecuperacion: (modo: boolean) => set({ esModoRecuperacion: modo }),
 
+  iniciarDemoEfimera: (profileId: DemoProfileId) => {
+    const ctx = activateEphemeralDemoProfile(profileId)
+    set({
+      usuario: ctx.usuario,
+      kiosco: ctx.kiosco,
+      suscripcion: ctx.suscripcion,
+      diasRestantes: calcularDiasRestantes(ctx.suscripcion.fecha_vencimiento) ?? 25,
+      esModoRecuperacion: false,
+      cargando: false,
+      error: null,
+    })
+  },
+
   login: async (email: string, password: string) => {
+    if (isEphemeralDemoActive()) {
+      deactivateEphemeralDemo()
+    }
     set({ cargando: true, error: null })
     try {
       // 1. Login con Supabase Auth
@@ -172,14 +197,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
-    if (authSubscription) {
-      try {
-        authSubscription.unsubscribe()
-      } catch {}
-      authSubscription = null
-      authRecoveryListenerRegistered = false
+    const eraDemoEfimera = isEphemeralDemoActive()
+    if (eraDemoEfimera) {
+      deactivateEphemeralDemo()
+    } else {
+      if (authSubscription) {
+        try {
+          authSubscription.unsubscribe()
+        } catch {}
+        authSubscription = null
+        authRecoveryListenerRegistered = false
+      }
+      await supabase.auth.signOut()
     }
-    await supabase.auth.signOut()
     try {
       localStorage.removeItem('kiosko_cache_productos')
       localStorage.removeItem('kiosko_cache_categorias')
@@ -200,6 +230,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   cargarSesion: async () => {
     try {
+      if (isEphemeralDemoActive()) {
+        const ctx = getActiveDemoContext()
+        if (ctx) {
+          set({
+            usuario: ctx.usuario,
+            kiosco: ctx.kiosco,
+            suscripcion: ctx.suscripcion,
+            diasRestantes: calcularDiasRestantes(ctx.suscripcion.fecha_vencimiento) ?? 25,
+            cargando: false,
+          })
+          return
+        }
+      }
+
+      // Si quedó algún rastro local de una pestaña demo cerrada abruptamente, limpiarlo al arrancar
+      purgeDemoLocalArtifacts()
       // 0. Detectar si el usuario llega con un token de recuperación de contraseña
       if (
         typeof window !== 'undefined' &&
